@@ -57,13 +57,25 @@ function page(title, selected, body, { profile } = {}) {
 </html>`;
 }
 
-function readGuide(guide, profile) {
+function documentLinks(item, profile) {
+  const documents = (item.documents || []).filter(file => !file.asset || participantMediaAllowed(file.asset, profile));
+  if (!documents.length) return '';
+  return `<ul class="sources" aria-label="Издание" role="list">
+    ${documents.map(file => `<li><a href="${file.asset ? '/account/media/' + escape(file.asset) : '/media/' + escape(file.path)}">${escape(file.label)} · PDF</a></li>`).join('')}
+  </ul>`;
+}
+
+function readGuide(item, profile) {
+  const guide = item.guide;
   const back = '/account/guides/';
-  return page(guide.city, back, `
+  const documents = documentLinks(item, profile);
+  const title = documents ? item.title : guide.city;
+  return page(title, back, `
   <div class="guide-detail">
     <a class="guide-back" href="${back}">Все путеводители A–Guide</a>
     <header class="guide-header">
-      <h1>${escape(guide.city)}</h1>
+      <h1>${escape(title)}</h1>
+      ${documents ? `${documents}<h2 class="guide-article-title">${escape(guide.city)}</h2>` : ''}
       <p class="intro">${escape(guide.summary)}</p>
       <p class="note guide-credit">${escape(guide.credit)}</p>
     </header>
@@ -242,17 +254,19 @@ export function roomPage(profile, { fields = { id: randomUUID() }, errors = {}, 
 }
 
 function libraryItem(section, item, profile) {
-  if (item.guide) return readGuide(item.guide, profile);
+  if (item.guide) return readGuide(item, profile);
   const meta = itemMetadata(item);
-  const documents = (item.documents || []).filter(file => !file.asset || participantMediaAllowed(file.asset, profile));
+  const documents = documentLinks(item, profile);
+  const guide = section.id === 'guides';
   const videos = (item.videos || []).filter(video => participantMediaAllowed(video.asset, profile));
   return page(item.title, sectionUrl(section), `
-  <article class="library-page library-article">
+  <article class="library-page library-article${guide ? ' guide-original' : ''}">
     <a class="guide-back" href="${sectionUrl(section)}">${escape(section.title)}</a>
     <header class="library-heading">
       ${meta ? `<p class="note">${escape(meta)}</p>` : ''}
       <h1>${escape(item.title)}</h1>
       ${item.summary ? `<p class="intro">${escape(item.summary)}</p>` : ''}
+      ${guide ? documents : ''}
     </header>
     ${item.photo ? figure(item.photo, { eager: true }) : ''}
     ${item.html || item.paragraphs ? `<div class="library-prose prose">${item.html || paragraphs(item.paragraphs)}</div>` : ''}
@@ -260,9 +274,7 @@ function libraryItem(section, item, profile) {
       ${videos.map(video => `<video controls playsinline preload="metadata" src="/account/media/${escape(video.asset)}"
         aria-label="${escape(item.title + '. ' + video.label)}"></video>`).join('')}
     </div>` : ''}
-    ${documents.length ? `<ul class="sources" aria-label="Издание" role="list">
-      ${documents.map(file => `<li><a href="${file.asset ? '/account/media/' + escape(file.asset) : '/media/' + escape(file.path)}">${escape(file.label)} · PDF</a></li>`).join('')}
-    </ul>` : ''}
+    ${guide ? '' : documents}
     ${item.membershipConfirmation ? '<p class="issue-end"><a href="/account/membership/">Показать подписку</a></p>' : ''}
     ${item.source ? `<p class="issue-end"><a href="${escape(item.source)}">${escape(item.sourceLabel || 'Материал в A–News')}</a></p>` : ''}
   </article>`, { profile });

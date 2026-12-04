@@ -316,6 +316,7 @@ figcaption { margin-top: .55rem; }
 }
 
 .issue-end { margin-top: calc(var(--chapter) / 2); }
+.guide-article-title { margin-top: calc(var(--chapter) / 2); }
 
 .materials {
   margin-top: clamp(1.5rem, 4vw, 4rem);
@@ -352,8 +353,8 @@ figcaption { margin-top: .55rem; }
 .guide-list li > p:last-child { max-width: 34ch; }
 
 .guide-back {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  padding-block: .55rem;
   min-height: 44px;
   margin-bottom: .65rem;
   font-family: var(--label);
@@ -593,6 +594,7 @@ figcaption { margin-top: .55rem; }
 }
 
 .library-article > figure img { max-height: 37rem; object-fit: contain; object-position: left; }
+.guide-original > figure img { width: auto; max-width: 100%; }
 .library-prose { max-width: 62ch; margin-top: 1.65rem; }
 .library-prose > * + * { margin-top: 1rem; }
 .library-prose h2 { font-size: clamp(1.8rem, 2.9vw, 2.6rem); }
