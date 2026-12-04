@@ -72,6 +72,8 @@ h2, .message-title { font-size: var(--type-section); }
 
 p, figcaption, a { overflow-wrap: anywhere; }
 
+.project-name { white-space: nowrap; word-break: normal; overflow-wrap: normal; hyphens: none; }
+
 ul {
   list-style: none;
   padding: 0;
@@ -449,14 +451,9 @@ figcaption { margin-top: .55rem; }
 
 .account-message .action { margin-top: 1.25rem; }
 
-.account-masthead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: .15rem 1rem;
-  align-items: center;
-}
-
-.account-masthead nav { grid-column: 1 / -1; }
+.account-masthead { gap: .15rem 1rem; }
+.account-masthead .wordmark { width: max-content; max-width: 100%; }
+.account-masthead nav { flex: 0 0 100%; }
 .account-masthead ul { column-gap: clamp(.75rem, 1.75vw, 1.6rem); }
 .account-profile-link {
   display: inline-flex;
@@ -551,6 +548,7 @@ figcaption { margin-top: .55rem; }
 
 .library-entries {
   max-width: 61rem;
+  container: library-list / inline-size;
   display: grid;
   column-gap: var(--column-gap);
   margin-top: clamp(1.35rem, 3vw, 2.4rem);
@@ -580,8 +578,14 @@ figcaption { margin-top: .55rem; }
 .library-entries li > div { min-width: 0; }
 .library-entries li > div > p:last-child { max-width: 53ch; }
 .library-entries .note { margin-bottom: .18rem; }
-.library-entry-with-photo { grid-template-columns: minmax(3rem, 7rem) minmax(0, 1fr); }
+.library-entry-with-photo { grid-template-columns: minmax(0, min(7rem, 32%)) minmax(0, 1fr); }
 .library-entry-with-photo > img { max-height: 8rem; object-fit: contain; object-position: left top; }
+
+/* With larger text, keep the full line available for the title and description. */
+@container library-list (max-width: 15rem) {
+  .library-entry-with-photo { grid-template-columns: minmax(0, 1fr); }
+  .library-entry-with-photo > img { width: min(100%, 7rem); }
+}
 
 .library-article > figure {
   max-width: 56rem;
@@ -638,7 +642,11 @@ figcaption { margin-top: .55rem; }
 }
 
 @media (min-width: 62rem) {
-  .account-masthead { grid-template-columns: minmax(0, 1fr) auto max-content; column-gap: 2.2rem; }
+  .account-masthead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto max-content;
+    column-gap: 2.2rem;
+  }
   .account-masthead nav { grid-area: 1 / 2; }
   .account-profile-link { grid-area: 1 / 3; }
   .room-layout { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); align-items: start; }
