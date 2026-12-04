@@ -1,0 +1,380 @@
+import { randomUUID } from 'node:crypto';
+import { typesetText } from './typography.mjs';
+import { entriesFor, librarySections, openingArticleId, participantMediaAllowed, room } from './library.mjs';
+import { roomDateMinimum, roomPath } from './room-requests.mjs';
+
+const site = 'https://anton-gorokhovatsky.github.io/a-house/';
+
+const escape = text => String(text).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+const paragraphs = texts => texts.map(text => `<p>${escape(text)}</p>`).join('\n');
+
+function picture(photo, { eager = false, thumbnail = false } = {}) {
+  const src = photo.src || '/media/' + photo.file;
+  return `<img src="${escape(src)}" width="${photo.width}" height="${photo.height}"
+    alt="${thumbnail ? '' : escape(photo.alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+}
+
+function figure(photo, options) {
+  const caption = photo.caption || photo.credit;
+  return `<figure>${picture(photo, options)}${caption ? `<figcaption>${escape(caption)}</figcaption>` : ''}</figure>`;
+}
+
+const accountNavigation = [
+  ['/account/', 'Материалы'],
+  ['/account/guides/', 'Гиды'],
+  ['/account/calendar/', 'Афиша'],
+  ['/account/benefits/', 'Привилегии'],
+  ['/account/search/', 'Поиск']
+];
+
+function page(title, selected, body, { profile } = {}) {
+  const links = profile ? accountNavigation : [];
+  const nav = links.map(([url, label]) =>
+    `<li><a href="${url}"${selected === url ? ' aria-current="true"' : ''}>${label}</a></li>`
+  ).join('');
+  return `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>${escape(title)} — A–Friend</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#content">К содержанию</a>
+  <header class="masthead wrap${profile ? ' account-masthead' : ''}">
+    <a class="wordmark" href="${profile ? '/account/' : '/'}">A–Friend</a>
+    ${profile ? `<a class="account-profile-link" href="/account/profile/"${selected === '/account/profile/' ? ' aria-current="page"' : ''}>Профиль</a>` : ''}
+    ${nav ? `<nav aria-label="Разделы A–Friend"><ul role="list">${nav}</ul></nav>` : ''}
+  </header>
+  <main class="wrap" id="content" tabindex="-1">${profile ? typesetText(body) : body}</main>
+  <footer class="footer wrap"><a href="${site}">Сайт A–House</a></footer>
+</body>
+</html>`;
+}
+
+function readGuide(guide, profile) {
+  const back = '/account/guides/';
+  return page(guide.city, back, `
+  <div class="guide-detail">
+    <a class="guide-back" href="${back}">Все путеводители A–Guide</a>
+    <header class="guide-header">
+      <h1>${escape(guide.city)}</h1>
+      <p class="intro">${escape(guide.summary)}</p>
+      <p class="note guide-credit">${escape(guide.credit)}</p>
+    </header>
+    <section class="guide-body" aria-label="Места">
+      ${guide.places.map(place => `
+        <section>
+          <h2>${escape(place.title)}</h2>
+          <p>${escape(place.text)}</p>
+        </section>`).join('\n')}
+      <p class="issue-end"><a href="${escape(guide.source)}">Полный путеводитель в A–News</a></p>
+    </section>
+  </div>`, { profile });
+}
+
+export function login(next, { username = '', message = '' } = {}) {
+  return page('Вход в A–Friend', '/login/', `
+  <div class="access-layout">
+    <header>
+      <h1>Вход в A–Friend</h1>
+    </header>
+    <form class="sign-in" action="/session/" method="post" aria-label="Вход">
+      <input type="hidden" name="next" value="${escape(next)}">
+      ${message ? `<p class="access-error" role="alert" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
+      <label class="sign-in-field">
+        <span>Логин</span>
+        <input name="username" value="${escape(username)}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48" required>
+      </label>
+      <label class="sign-in-field">
+        <span>Пароль</span>
+        <input type="password" name="password" autocomplete="current-password" maxlength="256" required>
+      </label>
+      <button class="action" type="submit">Войти</button>
+    </form>
+  </div>`);
+}
+
+export function accessDenied(profile) {
+  return page('Доступ к материалу', '', `
+  <header class="simple-header account-message">
+    <h1>Доступ к материалу</h1>
+    <p class="intro">Этот материал недоступен с подпиской ${escape(profile.subscription)}.</p>
+    <a class="action" href="/account/">К материалам</a>
+  </header>`, { profile });
+}
+
+const sectionUrl = section => '/account/' + section.id + '/';
+const itemUrl = (section, item) => item.href || (item.id ? sectionUrl(section) + item.id + '/' : '');
+const fullDate = new Intl.DateTimeFormat('ru', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+});
+
+function itemMetadata(item) {
+  return [item.date && fullDate.format(new Date(item.date + 'T00:00:00Z')), item.meta]
+    .filter(Boolean).join(' · ');
+}
+
+function libraryList(section, profile) {
+  const items = entriesFor(section, profile);
+  if (!items.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
+  return `<ul class="library-entries" role="list">
+    ${items.map(item => {
+      const href = itemUrl(section, item);
+      const meta = itemMetadata(item);
+      const title = href
+        ? `<a href="${escape(href)}">${escape(item.title)}</a>`
+        : `<span>${escape(item.title)}</span>`;
+      return `<li${item.photo ? ' class="library-entry-with-photo"' : ''}>
+        ${item.photo ? picture(item.photo, { thumbnail: true }) : ''}
+        <div>
+          ${meta ? `<p class="note">${escape(meta)}</p>` : ''}
+          <h2>${title}</h2>
+          ${item.summary ? `<p>${escape(item.summary)}</p>` : ''}
+        </div>
+      </li>`;
+    }).join('')}
+  </ul>`;
+}
+
+function calendarNav(favorites) {
+  const views = [
+    { href: '/account/calendar/', title: 'Афиша', current: !favorites },
+    { href: '/account/calendar/favorites/', title: 'Избранное', current: favorites }
+  ];
+  return `<nav class="calendar-views" aria-label="Афиша A–Friend"><ul role="list">
+    ${views.map(view => `<li><a href="${view.href}"${view.current ? ' aria-current="page"' : ''}>${view.title}</a></li>`).join('')}
+  </ul></nav>`;
+}
+
+function librarySection(section, profile) {
+  return page(section.title, sectionUrl(section), `
+  <div class="library-page">
+    <a class="guide-back" href="/account/">Материалы</a>
+    <header class="library-heading">
+      <h1>${escape(section.title)}</h1>
+      ${section.description ? `<p class="intro">${escape(section.description)}</p>` : ''}
+    </header>
+    ${section.id === 'calendar' ? calendarNav(false) : ''}
+    ${libraryList(section, profile)}
+    ${section.id === 'benefits' ? `
+      <section class="library-related" aria-labelledby="house-services">
+        <h2 id="house-services">В Доме A–House</h2>
+        <a href="${roomPath}">Переговорная Mantera</a>
+        <p>Запросить дату встречи.</p>
+      </section>` : ''}
+  </div>`, { profile });
+}
+
+export function roomPage(profile, { fields = { id: randomUUID() }, errors = {}, requests = [], saved } = {}) {
+  const firstError = Object.keys(errors)[0];
+  const fieldError = name => errors[name]
+    ? ` aria-invalid="true" aria-describedby="room-error-${name}"${firstError === name ? ' autofocus' : ''}`
+    : '';
+  const input = (name, label, attributes) => `<div class="room-field">
+    <label for="room-field-${name}">${label}</label>
+    <input id="room-field-${name}" name="${name}" value="${escape(fields[name] || '')}" ${attributes} required${fieldError(name)}>
+    ${errors[name] ? `<span class="room-field-error" id="room-error-${name}">${escape(errors[name])}</span>` : ''}
+  </div>`;
+  const date = value => fullDate.format(new Date(value + 'T12:00:00Z'));
+  return page('Переговорная Mantera', '/account/benefits/', `
+  <div class="library-page room-page">
+    <a class="guide-back" href="/account/benefits/">Привилегии</a>
+    <header class="library-heading">
+      <h1>Переговорная Mantera</h1>
+      <p class="intro">Большой Афанасьевский переулок, 14, третий этаж.</p>
+    </header>
+    <div class="room-layout">
+      <section class="room-request" aria-labelledby="room-request-title">
+        ${saved ? `
+          <div class="room-receipt" id="request-status" tabindex="-1">
+            <h2 id="room-request-title">Черновик сохранён</h2>
+            <p>${date(saved.date)}, ${escape(saved.start)}–${escape(saved.end)}</p>
+            <a href="${roomPath}">Новый запрос</a>
+          </div>` : `
+          <h2 id="room-request-title">Запросить дату</h2>
+          <form method="post" action="${roomPath}" class="room-form">
+            <input type="hidden" name="id" value="${escape(fields.id)}">
+            ${firstError ? '<p class="room-field-error" role="alert">Проверьте выделенные поля.</p>' : ''}
+            ${input('date', 'Желаемая дата', `type="date" min="${roomDateMinimum()}"`)}
+            <fieldset>
+              <legend>Время в Москве</legend>
+              <div class="room-times">
+                ${input('start', 'Начало', 'type="time"')}
+                ${input('end', 'Окончание', 'type="time"')}
+              </div>
+            </fieldset>
+            ${input('guests', 'Сколько будет гостей', 'type="number" min="1" step="1" inputmode="numeric"')}
+            <div class="room-field">
+              <label for="room-field-format">Формат встречи</label>
+              <textarea id="room-field-format" name="format" rows="3" maxlength="400" required${fieldError('format')}>${escape(fields.format || '')}</textarea>
+              ${errors.format ? `<span class="room-field-error" id="room-error-format">${escape(errors.format)}</span>` : ''}
+            </div>
+            <button type="submit" class="action">Сохранить черновик</button>
+          </form>`}
+      </section>
+      <div class="room-details">
+        <p>${escape(room.summary)}</p>
+        <p>${escape(room.equipment)}</p>
+        <details>
+          <summary>План этажа</summary>
+          ${figure(room.photo)}
+        </details>
+      </div>
+    </div>
+    ${requests.length ? `
+      <section class="library-related room-history" aria-labelledby="room-history-title">
+        <h2 id="room-history-title">Мои запросы</h2>
+        <ul class="library-entries" role="list">
+          ${requests.map(request => `<li><div>
+            <h3>${date(request.date)}, ${escape(request.start)}–${escape(request.end)}</h3>
+            <p>${escape(request.format)}</p>
+            <p class="note">Черновик</p>
+          </div></li>`).join('')}
+        </ul>
+      </section>` : ''}
+  </div>`, { profile });
+}
+
+function libraryItem(section, item, profile) {
+  if (item.guide) return readGuide(item.guide, profile);
+  const meta = itemMetadata(item);
+  const documents = (item.documents || []).filter(file => !file.asset || participantMediaAllowed(file.asset, profile));
+  const videos = (item.videos || []).filter(video => participantMediaAllowed(video.asset, profile));
+  return page(item.title, sectionUrl(section), `
+  <article class="library-page library-article">
+    <a class="guide-back" href="${sectionUrl(section)}">${escape(section.title)}</a>
+    <header class="library-heading">
+      ${meta ? `<p class="note">${escape(meta)}</p>` : ''}
+      <h1>${escape(item.title)}</h1>
+      ${item.summary ? `<p class="intro">${escape(item.summary)}</p>` : ''}
+    </header>
+    ${item.photo ? figure(item.photo, { eager: true }) : ''}
+    ${item.html || item.paragraphs ? `<div class="library-prose prose">${item.html || paragraphs(item.paragraphs)}</div>` : ''}
+    ${videos.length ? `<div class="library-videos">
+      ${videos.map(video => `<video controls playsinline preload="metadata" src="/account/media/${escape(video.asset)}"
+        aria-label="${escape(item.title + '. ' + video.label)}"></video>`).join('')}
+    </div>` : ''}
+    ${documents.length ? `<ul class="sources" aria-label="Издание" role="list">
+      ${documents.map(file => `<li><a href="${file.asset ? '/account/media/' + escape(file.asset) : '/media/' + escape(file.path)}">${escape(file.label)} · PDF</a></li>`).join('')}
+    </ul>` : ''}
+    ${item.membershipConfirmation ? '<p class="issue-end"><a href="/account/membership/">Показать подписку</a></p>' : ''}
+    ${item.source ? `<p class="issue-end"><a href="${escape(item.source)}">${escape(item.sourceLabel || 'Материал в A–News')}</a></p>` : ''}
+  </article>`, { profile });
+}
+
+function accountHome(profile) {
+  const news = librarySections.find(section => section.id === 'news');
+  const items = entriesFor(news, profile);
+  const openingArticle = items.find(item => item.id === openingArticleId) || items.find(item => item.id && item.photo);
+  const latest = items.filter(item => item !== openingArticle).slice(0, 3);
+  return page('Материалы', '/account/', `
+  <header class="simple-header account-heading">
+    <h1>Материалы</h1>
+  </header>
+  ${openingArticle ? `<article class="account-feature" aria-labelledby="account-article">
+    <div>
+      <a class="account-section-label" href="/account/news/">A–News</a>
+      <h2 id="account-article"><a href="${escape(itemUrl(news, openingArticle))}">${escape(openingArticle.title)}</a></h2>
+      ${openingArticle.summary ? `<p>${escape(openingArticle.summary)}</p>` : ''}
+    </div>
+    ${figure(openingArticle.photo, { eager: true })}
+  </article>` : ''}
+  ${latest.length ? `<section class="account-latest" aria-labelledby="latest-title">
+    <h2 id="latest-title">Ещё в A–News</h2>
+    <ul role="list">${latest.map(item => `
+      <li><a href="${escape(itemUrl(news, item))}">${escape(item.title)}</a></li>`).join('')}
+    </ul>
+  </section>
+` : ''}
+  <section class="account-sections" aria-labelledby="account-sections-title">
+    <h2 id="account-sections-title">Рубрики</h2>
+    <nav aria-label="Рубрики A–Friend" class="account-index">
+      <ul role="list">${librarySections.map(section =>
+        `<li><a href="${sectionUrl(section)}">${escape(section.title)}</a></li>`).join('')}</ul>
+    </nav>
+  </section>`, { profile });
+}
+
+function accountSearch(profile, params) {
+  const query = (params.get('q') || '').trim().slice(0, 80);
+  const normalize = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const matches = words.length ? librarySections.flatMap(section => {
+    const items = entriesFor(section, profile).filter(item => {
+      const text = normalize([item.title, item.summary, section.title].filter(Boolean).join(' '));
+      return itemUrl(section, item) && words.every(word => text.includes(word));
+    });
+    return items.map(item => ({ item, section }));
+  }) : [];
+  return page('Поиск', '/account/search/', `
+  <div class="library-page">
+    <header class="library-heading"><h1>Поиск</h1></header>
+    <form class="account-search" action="/account/search/" method="get" role="search">
+      <label class="sr-only" for="account-query">Название материала, города или рубрики</label>
+      <input id="account-query" name="q" type="search" value="${escape(query)}" maxlength="80"
+        placeholder="Название материала, города или рубрики" required>
+      <button class="action" type="submit">Найти</button>
+    </form>
+    ${query && !matches.length ? '<p class="library-empty">По этому запросу ничего не нашлось.</p>' : ''}
+    ${matches.length ? `<ul class="library-entries" aria-label="Результаты поиска" role="list">
+      ${matches.map(({ item, section }) => `<li><div>
+        <p class="note">${escape(section.title)}</p>
+        <h2><a href="${escape(itemUrl(section, item))}">${escape(item.title)}</a></h2>
+      </div></li>`).join('')}
+    </ul>` : ''}
+  </div>`, { profile });
+}
+
+function accountProfile(profile) {
+  return page('Профиль', '/account/profile/', `
+  <div class="library-page">
+    <header class="library-heading"><h1>Профиль</h1></header>
+    <dl class="profile-subscription"><dt>Подписка</dt><dd>${escape(profile.subscription)}</dd></dl>
+    <form method="post" action="/logout/"><button class="action" type="submit">Выйти</button></form>
+  </div>`, { profile });
+}
+
+function membershipConfirmation(profile) {
+  const issued = new Intl.DateTimeFormat('ru', {
+    dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Moscow'
+  }).format(new Date());
+  return page('Подтверждение подписки', '/account/benefits/', `
+  <div class="library-page membership-page">
+    <a class="guide-back" href="/account/benefits/">Привилегии</a>
+    <header class="library-heading">
+      <h1>Подтверждение подписки</h1>
+      <p class="intro">${escape(profile.subscription)}</p>
+    </header>
+    <p class="note">${escape(issued)}, московское время</p>
+  </div>`, { profile });
+}
+
+function calendarFavorites(profile) {
+  return page('Избранное', '/account/calendar/', `
+  <div class="library-page">
+    <header class="library-heading"><h1>A–Calendar</h1></header>
+    ${calendarNav(true)}
+    <p class="library-empty">В избранном пока ничего нет.</p>
+  </div>`, { profile });
+}
+
+export const accountPages = new Map([
+  ['/account/', { render: accountHome }],
+  ['/account/search/', { render: accountSearch }],
+  ['/account/profile/', { render: accountProfile }],
+  ['/account/membership/', { render: membershipConfirmation }],
+  [roomPath, { render: roomPage }],
+  ['/account/calendar/favorites/', { render: calendarFavorites }],
+  ...librarySections.map(section => [sectionUrl(section), { render: profile => librarySection(section, profile) }]),
+  ...librarySections.flatMap(section => section.items
+    .filter(item => item.id)
+    .map(item => [itemUrl(section, item), {
+      groups: item.groups, render: profile => libraryItem(section, item, profile)
+    }]))
+]);
