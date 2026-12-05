@@ -5,10 +5,11 @@ import { isIP } from 'node:net';
 import { extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { openAuth } from './auth.mjs';
-import { dataDirectory, publicAssets, siteAssets, siteAssetAllowed, participantMediaAllowed } from './library.mjs';
-import { accountPages, accessDenied, login, roomPage } from './pages.mjs';
+import { dataDirectory, library, publicAssets, siteAssets, siteAssetAllowed, participantMediaAllowed } from './library.mjs';
+import { createPages, accessDenied, login } from './pages.mjs';
 import { checkRoomRequest, openRoomRequests, roomPath } from './room-requests.mjs';
 
+const { accountPages, roomPage } = createPages(library);
 const files = new Map([
   ['/styles.css', new URL('./styles.css', import.meta.url)],
   ...Array.from(siteAssets.keys(), route => [route, join(dataDirectory, 'assets', route.slice(1))])

@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { typesetText } from './typography.mjs';
-import { entriesFor, librarySections, openingArticleId, participantMediaAllowed, room } from './library.mjs';
-import { roomDateMinimum, roomPath } from './room-requests.mjs';
+import { entriesFor } from './catalog.mjs';
+import { roomDateMinimum, roomPath } from './room-form.mjs';
 
 const site = 'https://anton-gorokhovatsky.github.io/a-house/';
 
@@ -57,18 +56,18 @@ function page(title, selected, body, { profile } = {}) {
 </html>`;
 }
 
-function documentLinks(item, profile) {
-  const documents = (item.documents || []).filter(file => !file.asset || participantMediaAllowed(file.asset, profile));
+function documentLinks(item, profile, library) {
+  const documents = (item.documents || []).filter(file => !file.asset || library.participantMediaAllowed(file.asset, profile));
   if (!documents.length) return '';
   return `<ul class="sources" aria-label="Издание" role="list">
     ${documents.map(file => `<li><a href="${file.asset ? '/account/media/' + escape(file.asset) : '/media/' + escape(file.path)}">${escape(file.label)} · PDF</a></li>`).join('')}
   </ul>`;
 }
 
-function readGuide(item, profile) {
+function readGuide(item, profile, library) {
   const guide = item.guide;
   const back = '/account/guides/';
-  const documents = documentLinks(item, profile);
+  const documents = documentLinks(item, profile, library);
   const title = documents ? item.title : guide.city;
   return page(title, back, `
   <div class="guide-detail">
@@ -183,7 +182,7 @@ function librarySection(section, profile) {
   </div>`, { profile });
 }
 
-export function roomPage(profile, { fields = { id: randomUUID() }, errors = {}, requests = [], saved } = {}) {
+function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, errors = {}, requests = [], saved } = {}) {
   const firstError = Object.keys(errors)[0];
   const fieldError = name => errors[name]
     ? ` aria-invalid="true" aria-describedby="room-error-${name}"${firstError === name ? ' autofocus' : ''}`
@@ -253,12 +252,12 @@ export function roomPage(profile, { fields = { id: randomUUID() }, errors = {}, 
   </div>`, { profile });
 }
 
-function libraryItem(section, item, profile) {
-  if (item.guide) return readGuide(item, profile);
+function libraryItem(section, item, profile, library) {
+  if (item.guide) return readGuide(item, profile, library);
   const meta = itemMetadata(item);
-  const documents = documentLinks(item, profile);
+  const documents = documentLinks(item, profile, library);
   const guide = section.id === 'guides';
-  const videos = (item.videos || []).filter(video => participantMediaAllowed(video.asset, profile));
+  const videos = (item.videos || []).filter(video => library.participantMediaAllowed(video.asset, profile));
   return page(item.title, sectionUrl(section), `
   <article class="library-page library-article${guide ? ' guide-original' : ''}">
     <a class="guide-back" href="${sectionUrl(section)}">${escape(section.title)}</a>
@@ -280,7 +279,7 @@ function libraryItem(section, item, profile) {
   </article>`, { profile });
 }
 
-function accountHome(profile) {
+function accountHome(profile, { librarySections, openingArticleId }) {
   const news = librarySections.find(section => section.id === 'news');
   const items = entriesFor(news, profile);
   const openingArticle = items.find(item => item.id === openingArticleId) || items.find(item => item.id && item.photo);
@@ -313,7 +312,7 @@ function accountHome(profile) {
   </section>`, { profile });
 }
 
-function accountSearch(profile, params) {
+function accountSearch(profile, params, { librarySections }) {
   const query = (params.get('q') || '').trim().slice(0, 80);
   const normalize = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
   const words = normalize(query).split(/\s+/).filter(Boolean);
@@ -376,17 +375,22 @@ function calendarFavorites(profile) {
   </div>`, { profile });
 }
 
-export const accountPages = new Map([
-  ['/account/', { render: accountHome }],
-  ['/account/search/', { render: accountSearch }],
-  ['/account/profile/', { render: accountProfile }],
-  ['/account/membership/', { render: membershipConfirmation }],
-  [roomPath, { render: roomPage }],
-  ['/account/calendar/favorites/', { render: calendarFavorites }],
-  ...librarySections.map(section => [sectionUrl(section), { render: profile => librarySection(section, profile) }]),
-  ...librarySections.flatMap(section => section.items
-    .filter(item => item.id)
-    .map(item => [itemUrl(section, item), {
-      groups: item.groups, render: profile => libraryItem(section, item, profile)
-    }]))
-]);
+export function createPages(library) {
+  const { librarySections } = library;
+  const roomPage = (profile, options) => renderRoom(profile, library.room, options);
+  const accountPages = new Map([
+    ['/account/', { render: profile => accountHome(profile, library) }],
+    ['/account/search/', { render: (profile, params) => accountSearch(profile, params, library) }],
+    ['/account/profile/', { render: accountProfile }],
+    ['/account/membership/', { render: membershipConfirmation }],
+    [roomPath, { render: roomPage }],
+    ['/account/calendar/favorites/', { render: calendarFavorites }],
+    ...librarySections.map(section => [sectionUrl(section), { render: profile => librarySection(section, profile) }]),
+    ...librarySections.flatMap(section => section.items
+      .filter(item => item.id)
+      .map(item => [itemUrl(section, item), {
+        groups: item.groups, render: profile => libraryItem(section, item, profile, library)
+      }]))
+  ]);
+  return { accountPages, roomPage };
+}

@@ -2,6 +2,14 @@
   "name": "a-friend-cabinet",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "scripts": { "start": "node server.mjs" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "build:worker": "node tools/build-worker.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }
