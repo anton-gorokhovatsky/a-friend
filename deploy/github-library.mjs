@@ -36,7 +36,7 @@ export function createGitHubLibrary(env) {
   }
 
   function cdnFetch(url, range) {
-    return fetch(url, { redirect: 'error', headers: range ? { Range: range } : {} });
+    return fetch(url.href, { redirect: 'manual', headers: range ? { Range: range } : {} });
   }
 
   async function getManifest() {
