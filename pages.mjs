@@ -131,7 +131,7 @@ function itemMetadata(item) {
     .filter(Boolean).join(' · ');
 }
 
-function libraryList(section, profile) {
+function libraryList(section, profile, titleTag = 'h2') {
   const items = entriesFor(section, profile);
   if (!items.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
   return `<ul class="library-entries" role="list">
@@ -141,7 +141,7 @@ function libraryList(section, profile) {
       const title = href
         ? `<a href="${escape(href)}">${escape(item.title)}</a>`
         : `<span>${escape(item.title)}</span>`;
-      const heading = `<h2>${title}</h2>`;
+      const heading = `<${titleTag}>${title}</${titleTag}>`;
       const note = meta ? `<p class="note">${escape(meta)}</p>` : '';
       return `<li${item.photo ? ' class="library-entry-with-photo"' : ''}>
         ${item.photo ? picture(item.photo, { thumbnail: true }) : ''}
@@ -164,27 +164,52 @@ function calendarNav(favorites) {
   </ul></nav>`;
 }
 
+function membershipComparison() {
+  return `
+  <div class="membership-comparison">
+    <section aria-labelledby="membership-current">
+      <h2 id="membership-current">Уже есть в A–Friend</h2>
+      <ul role="list">
+        <li>Путеводители A–Guide, новости A–News и издания A–Press</li>
+        <li>Кураторские подборки, эфиры и записи</li>
+        <li>Афиша, приглашения на выставки и привилегии партнёров</li>
+      </ul>
+    </section>
+    <section aria-labelledby="membership-next">
+      <h2 id="membership-next">Добавится с A–Member</h2>
+      <ul role="list">
+        <li>Клубный доступ в Дом A–House</li>
+        <li>Закрытые встречи, лекции, выставки и события резидентов</li>
+        <li>Возможность проводить встречи в Доме и приглашать гостей</li>
+      </ul>
+      <p class="note">Доступ к приложению и изданиям входит в членство.</p>
+      <a class="action" href="https://ahouseproject.com/member">Открыть анкету A–Member</a>
+    </section>
+  </div>`;
+}
+
 function librarySection(section, profile) {
+  const compareMembership = section.id === 'benefits' && profile.group === 'friend';
   return page(section.title, sectionUrl(section), `
   <div class="library-page">
     <a class="guide-back" href="/account/">Материалы</a>
     <header class="library-heading">
       <h1>${escape(section.title)}</h1>
-      ${section.description ? `<p class="intro">${escape(section.description)}</p>` : ''}
+      ${section.description && !compareMembership ? `<p class="intro">${escape(section.description)}</p>` : ''}
     </header>
     ${section.id === 'calendar' ? calendarNav(false) : ''}
-    ${libraryList(section, profile)}
+    ${compareMembership ? `
+      ${membershipComparison()}
+      <section class="benefits-partners" aria-labelledby="benefits-partners">
+        <h2 id="benefits-partners">Предложения партнёров</h2>
+        ${libraryList(section, profile, 'h3')}
+      </section>` : libraryList(section, profile)}
     ${section.id === 'benefits' ? `
       <section class="library-related" aria-labelledby="house-services">
         <h2 id="house-services">В Доме A–House</h2>
         <a href="${roomPath}">Переговорная Mantera</a>
         <p>Запросить дату встречи.</p>
-      </section>
-      ${profile.group === 'friend' ? `<section class="library-related" aria-labelledby="club-membership">
-        <h2 id="club-membership">Клубное членство A–Member</h2>
-        <p>Посещайте закрытые события A–House, проводите встречи в Доме и приглашайте гостей.</p>
-        <a href="https://ahouseproject.com/member">Подать заявку на A–Member</a>
-      </section>` : ''}` : ''}
+      </section>` : ''}
   </div>`, { profile });
 }
 

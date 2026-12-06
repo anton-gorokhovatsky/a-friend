@@ -582,6 +582,27 @@ figcaption { margin-top: .55rem; }
 .library-related a { display: inline-flex; min-height: 44px; align-items: center; }
 .library-related p { color: var(--quiet); }
 
+.membership-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: clamp(1.5rem, 3.5vw, 2.7rem) clamp(1.5rem, 5vw, 4rem);
+  max-inline-size: 58rem;
+  margin-block-start: var(--group);
+}
+
+.membership-comparison ul {
+  display: grid;
+  gap: .3rem;
+  max-inline-size: 42ch;
+  margin-block-start: .65rem;
+  padding-inline-start: 1.05em;
+  list-style: disc;
+}
+
+.membership-comparison .note { margin-block-start: .75rem; }
+.membership-comparison .action { margin-block-start: .85rem; }
+.benefits-partners { margin-block-start: var(--group); }
+
 .room-layout {
   display: grid;
   gap: clamp(2rem, 5vw, 4rem) var(--column-gap);
@@ -629,12 +650,14 @@ figcaption { margin-top: .55rem; }
   border-block-start: 1px solid var(--rule);
 }
 
-.library-entries h2 {
-  font-size: var(--type-story);
-  line-height: 1.12;
+.library-entries :is(h2, h3) {
+  margin: 0;
+  font: normal var(--type-story)/1.12 var(--display);
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 
-.library-entries h2 a {
+.library-entries :is(h2, h3) a {
   display: inline-block;
   align-content: center;
   min-height: 44px;

@@ -171,7 +171,7 @@
   margin-block-start: clamp(1.65rem, 4vw, 3rem);
 }
 
-.member-site :is(.account-latest, .account-sections, .library-related) h2 {
+.member-site :is(.account-latest, .account-sections, .library-related, .membership-comparison, .benefits-partners) h2 {
   margin-block-end: .5rem;
   font-size: var(--member-section-title);
   line-height: 1.1;
@@ -187,6 +187,7 @@
 
 .member-site .member-content h1 {
   inline-size: fit-content;
+  max-inline-size: 100%;
 }
 
 .member-site .library-heading .intro {
@@ -208,7 +209,7 @@
   padding-block: 0;
 }
 
-.member-site .library-entries h2 {
+.member-site .library-entries :is(h2, h3) {
   font-size: var(--member-entry-title);
 }
 

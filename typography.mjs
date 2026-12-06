@@ -58,6 +58,7 @@ function russianSpacing(text) {
 function headingHyphens(text) {
   return text
     .replace(/(?<!\p{L})(после)\u00a0(?=\p{L})/giu, '$1 ')
+    .replace(/(?<!\p{L})(привиле)(гии)(?!\p{L})/giu, '$1\u00ad$2')
     .replace(/(?<!\p{L})(реконструк)(ци[ияю])(?!\p{L})/giu, '<span class="wrap-group">$1\u00ad$2</span>')
     .replace(/(?<!\p{L})(изда)(тель)(ство)(?!\p{L})/giu, '$1\u00ad$2\u00ad$3')
     .replace(/(?<!\p{L})(партнёр)(ств[оа])(?!\p{L})/giu, '<span class="wrap-group">$1\u00ad$2</span>')
