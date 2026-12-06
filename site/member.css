@@ -23,15 +23,19 @@
 }
 
 .member-site .member-nav {
+  --nav-link-padding: .57rem;
   flex: 0 0 100%;
   min-inline-size: 0;
 }
 
 .member-site .member-nav ul {
-  column-gap: clamp(.65rem, 3vw, 1.6rem);
+  column-gap: .25rem;
+  margin-inline: calc(-1 * var(--nav-link-padding));
 }
 
 .member-site .member-nav a {
+  min-inline-size: 0;
+  padding-inline: var(--nav-link-padding);
   font-size: var(--type-caption);
 }
 
@@ -181,6 +185,10 @@
   margin-block-end: .15rem;
 }
 
+.member-site .member-content h1 {
+  inline-size: fit-content;
+}
+
 .member-site .library-heading .intro {
   margin-block-start: .5rem;
 }
@@ -191,27 +199,49 @@
 
 .member-site .member-content .library-entries {
   margin-block-start: var(--member-entry-space);
+  row-gap: clamp(.25rem, .7vw, .55rem);
+  border-block-end: 0;
+}
+
+.member-site .library-entries > li {
+  border-block-start: 0;
+  padding-block: 0;
+}
+
+.member-site .library-entries h2 {
+  font-size: var(--member-entry-title);
 }
 
 .member-site .member-content .library-related {
   margin-block-start: clamp(1.5rem, 4vw, 2.75rem);
 }
 
+.member-site .library-related p {
+  max-inline-size: 48ch;
+}
+
+.member-site .library-related p + a {
+  margin-block-start: .35rem;
+}
+
 .member-site [data-view="guides"] .library-page > .library-entries {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: clamp(1.2rem, 4vw, 2.25rem) clamp(.75rem, 3vw, 1.5rem);
   max-inline-size: none;
-  border-block-end: 0;
 }
 
 .member-site [data-view="guides"] .library-page > .library-entries > li {
   position: relative;
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: .3rem;
-  padding: 0;
-  border: 0;
+  grid-template-rows: auto 1fr;
+  gap: .55rem;
+}
+
+.member-site [data-view="guides"] .library-entry-with-photo > div {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
 }
 
 .member-site [data-view="guides"] .library-entry-with-photo > img {
@@ -219,13 +249,12 @@
   block-size: auto;
   max-block-size: none;
   aspect-ratio: 1;
-  object-fit: contain;
-  object-position: left center;
-  background: transparent;
+  object-fit: cover;
+  object-position: center;
 }
 
-.member-site [data-view="guides"] .library-entries h2 {
-  font-size: var(--member-entry-title);
+.member-site [data-view="guides"] .library-entry-with-photo:has(a[data-route="/account/guides/tokyo/"]) > img {
+  object-position: center 80%;
 }
 
 .member-site [data-view="guides"] .library-entry-with-photo h2 a {
@@ -233,10 +262,12 @@
   min-block-size: 0;
   align-content: start;
   padding-block: 0;
+  text-wrap: balance;
 }
 
 .member-site [data-view="guides"] .library-entries h2 + .note {
-  margin-block: .25rem 0;
+  margin-block: auto 0;
+  padding-block-start: .28rem;
 }
 
 .member-site [data-view="guides"] .library-entry-with-photo h2 a::after {
@@ -258,18 +289,6 @@
   max-inline-size: 50rem;
 }
 
-.member-site [data-view="benefits"] .library-entries > li {
-  gap: .55rem;
-  padding-block: .45rem .7rem;
-}
-
-.member-site [data-view="benefits"] .library-entries h2 {
-  font-size: var(--member-section-title);
-}
-
-.member-site [data-view="benefits"] .library-entries h2 a {
-  padding-block: .26rem;
-}
 
 .member-site .footer {
   margin-block-start: clamp(2.25rem, 5vw, 4rem);

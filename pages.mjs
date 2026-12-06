@@ -179,7 +179,12 @@ function librarySection(section, profile) {
         <h2 id="house-services">В Доме A–House</h2>
         <a href="${roomPath}">Переговорная Mantera</a>
         <p>Запросить дату встречи.</p>
-      </section>` : ''}
+      </section>
+      ${profile.group === 'friend' ? `<section class="library-related" aria-labelledby="club-membership">
+        <h2 id="club-membership">Клубное членство A–Member</h2>
+        <p>Посещайте закрытые события A–House, проводите встречи в Доме и приглашайте гостей.</p>
+        <a href="https://ahouseproject.com/member">Подать заявку на A–Member</a>
+      </section>` : ''}` : ''}
   </div>`, { profile });
 }
 

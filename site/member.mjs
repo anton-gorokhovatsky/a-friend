@@ -8,6 +8,8 @@ const nav = document.querySelector('.member-nav');
 const signOut = document.querySelector('.member-signout');
 
 const accountRoot = '/account/';
+const sessionKey = 'a-friend.session';
+const sessionPattern = /^[a-f0-9]{64}$/;
 const allowedElements = new Set(
   'a article aside b blockquote br button caption dd details div dl dt em fieldset figcaption figure form h1 h2 h3 h4 h5 h6 header hr i img input label legend li nav ol p section small span strong sub summary sup table tbody td textarea th thead time tr ul video'.split(' ')
 );
@@ -19,6 +21,25 @@ let session = '';
 let currentRender;
 let observer;
 const assetUrls = new Set();
+
+function savedSession() {
+  try {
+    const token = sessionStorage.getItem(sessionKey);
+    return sessionPattern.test(token ?? '') ? token : '';
+  } catch {
+    return '';
+  }
+}
+
+function setSession(token) {
+  session = token;
+  try {
+    if (token) sessionStorage.setItem(sessionKey, token);
+    else sessionStorage.removeItem(sessionKey);
+  } catch {
+    // When storage is disabled, the session is available for this page only.
+  }
+}
 
 function accountRoute(value) {
   if (!value?.startsWith('/account/')) return null;
@@ -68,17 +89,17 @@ function stopRender() {
   assetUrls.clear();
 }
 
-function showLogin(message = '', focus = true) {
+function showLogin(message = '', { keepSession = false } = {}) {
   stopRender();
-  session = '';
+  if (!keepSession) setSession('');
   content.replaceChildren();
   content.hidden = true;
   nav.hidden = true;
   signOut.hidden = true;
   login.hidden = false;
   document.title = 'Вход в A–Friend';
-  announce(message, focus);
-  if (!message && focus) login.querySelector('h1').focus();
+  announce(message, true);
+  if (!message) login.querySelector('h1').focus();
 }
 
 function linkToAccount(element, route) {
@@ -262,8 +283,11 @@ async function navigate(route, { push = false, previous, trigger } = {}) {
     if (!controller.signal.aborted) showCabinet(html, route, previous);
   } catch {
     if (controller.signal.aborted) return;
-    if (content.hidden) showLogin('Кабинет временно недоступен. Попробуйте ещё раз.');
-    else announce('Страница временно недоступна. Попробуйте открыть её снова.', true);
+    if (content.hidden) {
+      showLogin('Кабинет временно недоступен. Обновите страницу, чтобы повторить попытку.', { keepSession: true });
+    } else {
+      announce('Страница временно недоступна. Попробуйте открыть её снова.', true);
+    }
   } finally {
     if (currentRender === controller) content.removeAttribute('aria-busy');
   }
@@ -305,8 +329,8 @@ signIn.addEventListener('submit', async event => {
     if (response.status === 429) return announce('Слишком много попыток. Попробуйте через минуту.', true);
     if (!response.ok) throw new Error('Sign-in failed');
     const body = await response.json();
-    if (!/^[0-9a-f]{64}$/.test(body.session || '')) throw new Error('Invalid session');
-    session = body.session;
+    if (typeof body.session !== 'string' || !sessionPattern.test(body.session)) throw new Error('Invalid session');
+    setSession(body.session);
     signIn.reset();
     await navigate(requestedRoute());
   } catch {
@@ -378,3 +402,10 @@ history.scrollRestoration = 'manual';
 window.addEventListener('popstate', event => navigate(requestedRoute(), { previous: event.state }));
 login.querySelector('h1').tabIndex = -1;
 for (const control of signIn.elements) control.disabled = false;
+
+session = savedSession();
+if (session) {
+  login.hidden = true;
+  announce('Открываю кабинет…');
+  navigate(requestedRoute());
+}
