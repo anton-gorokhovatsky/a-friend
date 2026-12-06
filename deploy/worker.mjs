@@ -3,6 +3,7 @@ import { accessDenied, createPages, login } from '../pages.mjs';
 import { checkRoomRequest, roomPath } from '../room-form.mjs';
 import stylesheet from '../styles.css';
 import { createGitHubLibrary } from './github-library.mjs';
+import { handlePagesApi, pagesApiPrefix } from './pages-api.mjs';
 import { createState } from './state.mjs';
 
 const common = {
@@ -85,7 +86,7 @@ async function serveFile(request, storage, name, publiclyVisible) {
   return reply(requestedRange ? 206 : 200, body, headers);
 }
 
-async function handle(request, env) {
+async function handle(request, env, { requireSessionForMedia = false } = {}) {
   const address = new URL(request.url);
   const { pathname: path, searchParams, search } = address;
   const { method } = request;
@@ -109,7 +110,7 @@ async function handle(request, env) {
   const { state, storage } = runtime;
   const profile = await state.currentProfile(cookie);
   if (method === 'POST' && path === '/logout/') return redirect('/login/', await state.signOut(cookie));
-  if (isMedia && !profile || isSiteMedia && !isPublicFont && !profile) return reply(404);
+  if (!profile && (isMedia || isSiteMedia && (!isPublicFont || requireSessionForMedia))) return reply(404);
   if (isPublicFont) return serveFile(request, storage, 'assets' + path, true);
 
   if (path === '/login/' && !profile && !searchParams.get('next')) return markup(request, 200, login('/account/'));
@@ -162,15 +163,22 @@ async function handle(request, env) {
   return markup(request, 200, pages.roomPage(profile, { requests, saved }));
 }
 
+async function handleSafely(request, env, options) {
+  try {
+    return await handle(request, env, options);
+  } catch (error) {
+    console.error('Cabinet request failed', error.name);
+    return reply(503, request.method === 'HEAD' ? null : 'Кабинет временно недоступен. Попробуйте ещё раз через минуту.', {
+      'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60'
+    });
+  }
+}
+
 export default {
-  async fetch(request, env) {
-    try {
-      return await handle(request, env);
-    } catch (error) {
-      console.error('Cabinet request failed', error.name);
-      return reply(503, request.method === 'HEAD' ? null : 'Кабинет временно недоступен. Попробуйте ещё раз через минуту.', {
-        'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60'
-      });
-    }
+  fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    return path === pagesApiPrefix || path.startsWith(pagesApiPrefix + '/')
+      ? handlePagesApi(request, env, handleSafely)
+      : handleSafely(request, env);
   }
 };
