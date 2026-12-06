@@ -33,6 +33,7 @@ const html = `<!doctype html>
     <button class="member-signout" type="button" hidden>Выйти</button>
     <nav class="member-nav" aria-label="Разделы A–Friend" hidden>
       <ul role="list">
+        <li><a href="${base}" data-route="/account/">Материалы</a></li>
         <li><a href="${base}#/guides/" data-route="/account/guides/">Гиды</a></li>
         <li><a href="${base}#/benefits/" data-route="/account/benefits/">Привилегии</a></li>
         <li><a href="${base}#/news/" data-route="/account/news/">A–News</a></li>

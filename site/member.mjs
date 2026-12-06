@@ -201,7 +201,9 @@ function showCabinet(html, route, previous) {
   nav.hidden = false;
   signOut.hidden = false;
   for (const link of nav.querySelectorAll('a')) {
-    if (path.startsWith(link.dataset.route)) link.setAttribute('aria-current', 'true');
+    const destination = link.dataset.route;
+    const current = destination === accountRoot ? path === accountRoot : path.startsWith(destination);
+    if (current) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
   document.title = heading.textContent + ' — A–Friend';

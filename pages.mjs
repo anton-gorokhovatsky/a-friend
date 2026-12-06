@@ -21,6 +21,7 @@ function figure(photo, options) {
 }
 
 const accountNavigation = [
+  ['/account/', 'Материалы'],
   ['/account/guides/', 'Гиды'],
   ['/account/calendar/', 'Афиша'],
   ['/account/benefits/', 'Привилегии'],
