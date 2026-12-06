@@ -141,11 +141,12 @@ function libraryList(section, profile) {
       const title = href
         ? `<a href="${escape(href)}">${escape(item.title)}</a>`
         : `<span>${escape(item.title)}</span>`;
+      const heading = `<h2>${title}</h2>`;
+      const note = meta ? `<p class="note">${escape(meta)}</p>` : '';
       return `<li${item.photo ? ' class="library-entry-with-photo"' : ''}>
         ${item.photo ? picture(item.photo, { thumbnail: true }) : ''}
         <div>
-          ${meta ? `<p class="note">${escape(meta)}</p>` : ''}
-          <h2>${title}</h2>
+          ${section.id === 'guides' ? heading + note : note + heading}
           ${item.summary ? `<p>${escape(item.summary)}</p>` : ''}
         </div>
       </li>`;
@@ -299,7 +300,10 @@ function accountHome(profile, { librarySections, openingArticleId }) {
   ${latest.length ? `<section class="account-latest" aria-labelledby="latest-title">
     <h2 id="latest-title">Ещё в A–News</h2>
     <ul role="list">${latest.map(item => `
-      <li><a href="${escape(itemUrl(news, item))}">${escape(item.title)}</a></li>`).join('')}
+      <li><a class="account-story" href="${escape(itemUrl(news, item))}">
+        ${item.photo ? picture(item.photo, { thumbnail: true }) : ''}
+        <span class="account-story-title">${escape(item.title)}</span>
+      </a></li>`).join('')}
     </ul>
   </section>
 ` : ''}

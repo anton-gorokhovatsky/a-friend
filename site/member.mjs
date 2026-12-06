@@ -156,7 +156,11 @@ function copyNode(source) {
   return tag === 'a' ? protectLink(element, source.getAttribute('href')) : element;
 }
 
-function showCabinet(html, route, focus = true) {
+function linksTo(route) {
+  return Array.from(content.querySelectorAll('a[data-route]')).filter(link => link.dataset.route === route);
+}
+
+function showCabinet(html, route, previous) {
   const template = document.createElement('template');
   template.innerHTML = html;
   const main = template.content.querySelector('main');
@@ -182,14 +186,14 @@ function showCabinet(html, route, focus = true) {
   document.title = heading.textContent + ' — A–Friend';
   announce('');
   loadImages(content, currentRender.signal);
-  if (focus) {
-    const target = content.querySelector('[aria-invalid="true"]') ||
-      (route.endsWith('#request-status') && content.querySelector('#request-status')) || heading;
-    if (!target.matches('input, textarea, button, a[href]')) target.tabIndex = -1;
-    target.focus({ preventScroll: true });
-    if (target === heading) window.scrollTo(0, 0);
-    else target.scrollIntoView({ block: 'nearest' });
-  }
+  const returningTo = previous?.via && linksTo(previous.via)[previous.index];
+  const target = content.querySelector('[aria-invalid="true"]') ||
+    (route.endsWith('#request-status') && content.querySelector('#request-status')) || returningTo || heading;
+  if (!target.matches('input, textarea, button, a[href]')) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  if (target === returningTo) window.scrollTo(0, previous.scrollY);
+  else if (target === heading) window.scrollTo(0, 0);
+  else target.scrollIntoView({ block: 'nearest' });
 }
 
 async function fetchFile(path, signal) {
@@ -236,9 +240,14 @@ function shellError(message, route) {
   signOut.hidden = false;
 }
 
-async function navigate(route, push = false) {
+async function navigate(route, { push = false, previous, trigger } = {}) {
   if (!session) return;
-  if (push && location.href !== place(route)) history.pushState(null, '', place(route));
+  if (push && location.href !== place(route)) {
+    const index = trigger ? linksTo(route).indexOf(trigger) : -1;
+    const returnPoint = index < 0 ? null : { scrollY: window.scrollY, via: route, index };
+    history.replaceState(returnPoint, '');
+    history.pushState(null, '', place(route));
+  }
   stopRender();
   const controller = new AbortController();
   currentRender = controller;
@@ -250,7 +259,7 @@ async function navigate(route, push = false) {
     if (response.status === 404) return shellError('Страница не найдена', route);
     if (!response.ok && response.status !== 403) throw new Error('Request failed');
     const html = await response.text();
-    if (!controller.signal.aborted) showCabinet(html, route);
+    if (!controller.signal.aborted) showCabinet(html, route, previous);
   } catch {
     if (controller.signal.aborted) return;
     if (content.hidden) showLogin('Кабинет временно недоступен. Попробуйте ещё раз.');
@@ -325,7 +334,7 @@ document.addEventListener('click', event => {
   }
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
   event.preventDefault();
-  navigate(trigger.dataset.route, true);
+  navigate(trigger.dataset.route, { push: true, trigger });
 });
 
 content.addEventListener('submit', async event => {
@@ -334,7 +343,7 @@ content.addEventListener('submit', async event => {
   event.preventDefault();
   const fields = new URLSearchParams(new FormData(form));
   if (form.dataset.form === '/account/search/') {
-    navigate(accountRoute('/account/search/?' + fields), true);
+    navigate(accountRoute('/account/search/?' + fields), { push: true });
     return;
   }
   const submit = form.querySelector('button[type="submit"]');
@@ -353,7 +362,7 @@ content.addEventListener('submit', async event => {
     const result = await response.json();
     const route = accountRoute(result.location);
     if (!route?.startsWith('/account/room/?')) throw new Error('Invalid draft destination');
-    if (!controller.signal.aborted) await navigate(route, true);
+    if (!controller.signal.aborted) await navigate(route, { push: true });
   } catch {
     if (!controller.signal.aborted) announce('Черновик не сохранился. Попробуйте ещё раз.', true);
   } finally {
@@ -365,6 +374,7 @@ document.querySelector('.skip').addEventListener('click', event => {
   event.preventDefault();
   document.querySelector('#content').focus();
 });
-window.addEventListener('popstate', () => navigate(requestedRoute()));
+history.scrollRestoration = 'manual';
+window.addEventListener('popstate', event => navigate(requestedRoute(), { previous: event.state }));
 login.querySelector('h1').tabIndex = -1;
 for (const control of signIn.elements) control.disabled = false;

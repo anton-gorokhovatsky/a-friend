@@ -1,8 +1,8 @@
 .member-site {
   --member-measure: 78rem;
-  --member-title: clamp(1.75rem, 1.45rem + 2.65vw, 3.55rem);
-  --member-section-title: clamp(1.4rem, 1.18rem + 1.4vw, 2.4rem);
-  --member-entry-title: clamp(1.2rem, 1.08rem + .65vw, 1.65rem);
+  --member-title: clamp(2rem, 1.45rem + 2.2vw, 3.5rem);
+  --member-section-title: clamp(1.625rem, 1.25rem + 1.3vw, 2.5rem);
+  --member-entry-title: clamp(1.25rem, 1.1rem + .65vw, 1.625rem);
   --member-entry-space: clamp(.85rem, 2vw, 1.75rem);
 }
 
@@ -96,7 +96,7 @@
   margin-block-start: 0;
 }
 
-.member-site :is(.member-login, .account-heading, .library-heading) h1 {
+.member-site :is(.member-login, .account-heading, .library-heading, .guide-header) h1 {
   font-size: var(--member-title);
   line-height: 1.08;
 }
@@ -143,16 +143,19 @@
 
 .member-site .account-feature {
   gap: .8rem clamp(1.35rem, 4vw, 3.5rem);
-  margin-block-start: .65rem;
-  padding-block-start: .45rem;
-  border-block-start: 1px solid var(--rule);
+  margin-block-start: var(--member-entry-space);
 }
 
 .member-site .account-feature h2 {
   max-inline-size: 32ch;
   margin-block-start: 0;
   font-size: var(--member-section-title);
-  line-height: 1.08;
+  line-height: 1.1;
+}
+
+.member-site .account-feature h2 a {
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 .member-site .account-feature p {
@@ -170,7 +173,7 @@
   line-height: 1.1;
 }
 
-.member-site :is(.account-latest, .account-index) li > a {
+.member-site .account-latest li > a {
   font-size: var(--member-entry-title);
 }
 
@@ -227,8 +230,13 @@
 
 .member-site [data-view="guides"] .library-entry-with-photo h2 a {
   display: block;
+  min-block-size: 0;
   align-content: start;
   padding-block: 0;
+}
+
+.member-site [data-view="guides"] .library-entries h2 + .note {
+  margin-block: .25rem 0;
 }
 
 .member-site [data-view="guides"] .library-entry-with-photo h2 a::after {
