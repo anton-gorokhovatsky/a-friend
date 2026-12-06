@@ -171,7 +171,7 @@
   margin-block-start: clamp(1.65rem, 4vw, 3rem);
 }
 
-.member-site :is(.account-latest, .account-sections, .library-related, .membership-comparison, .benefits-partners) h2 {
+.member-site :is(.account-latest, .account-sections, .library-related, .membership-comparison, .benefits-partners, .membership-plans) h2 {
   margin-block-end: .5rem;
   font-size: var(--member-section-title);
   line-height: 1.1;

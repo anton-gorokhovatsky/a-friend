@@ -188,6 +188,42 @@ function membershipComparison() {
   </div>`;
 }
 
+function membershipPlans() {
+  return `
+  <section class="membership-plans" aria-labelledby="membership-plans-status membership-plans-title"
+    aria-describedby="membership-plans-note">
+    <p class="note" id="membership-plans-status">В планах</p>
+    <h2 id="membership-plans-title">A–Friend в 2027 году</h2>
+    <p class="membership-plans-note" id="membership-plans-note">Расписание и условия участия уточняются.</p>
+    <dl class="membership-plan-list">
+      <div>
+        <dt>A–School</dt>
+        <dd>Четыре тематических цикла и 16 лекций. Порядок записи, места для подписчиков и состав архива лекций ещё уточняются.</dd>
+      </div>
+      <div>
+        <dt>A–Fest</dt>
+        <dd>Выставка и открытая программа с лекциями, дискуссиями, экскурсиями и воркшопами. Условия участия по подписке ещё уточняются.</dd>
+      </div>
+      <div>
+        <dt>Экскурсии A–Index</dt>
+        <dd>Шесть групповых экскурсий по объектам и проектам участников A–Index.</dd>
+      </div>
+      <div>
+        <dt>A–Guide</dt>
+        <dd>Редакция рассматривает четыре новых путеводителя в PDF.</dd>
+      </div>
+      <div>
+        <dt>A–Press и A–Digest</dt>
+        <dd>Еженедельный дайджест и доступ к цифровым версиям газет за пять дней до выхода печатных выпусков.</dd>
+      </div>
+      <div>
+        <dt>Новые предложения партнёров</dt>
+        <dd>Программа с участием A–Index. Состав и условия предстоит определить.</dd>
+      </div>
+    </dl>
+  </section>`;
+}
+
 function librarySection(section, profile) {
   const compareMembership = section.id === 'benefits' && profile.group === 'friend';
   return page(section.title, sectionUrl(section), `
@@ -210,6 +246,7 @@ function librarySection(section, profile) {
         <a href="${roomPath}">Переговорная Mantera</a>
         <p>Запросить дату встречи.</p>
       </section>` : ''}
+    ${compareMembership ? membershipPlans() : ''}
   </div>`, { profile });
 }
 

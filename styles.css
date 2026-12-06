@@ -582,11 +582,15 @@ figcaption { margin-top: .55rem; }
 .library-related a { display: inline-flex; min-height: 44px; align-items: center; }
 .library-related p { color: var(--quiet); }
 
-.membership-comparison {
+.membership-comparison, .membership-plan-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: clamp(1.5rem, 3.5vw, 2.7rem) clamp(1.5rem, 5vw, 4rem);
+  column-gap: clamp(1.5rem, 5vw, 4rem);
   max-inline-size: 58rem;
+}
+
+.membership-comparison {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  row-gap: clamp(1.5rem, 3.5vw, 2.7rem);
   margin-block-start: var(--group);
 }
 
@@ -602,6 +606,35 @@ figcaption { margin-top: .55rem; }
 .membership-comparison .note { margin-block-start: .75rem; }
 .membership-comparison .action { margin-block-start: .85rem; }
 .benefits-partners { margin-block-start: var(--group); }
+
+.membership-plans {
+  margin-block-start: clamp(2.5rem, 5vw, 4.35rem);
+}
+
+.membership-plans h2 { margin-block-start: .3rem; }
+
+.membership-plans-note {
+  max-inline-size: 48ch;
+  margin-block-start: .5rem;
+  color: var(--quiet);
+}
+
+.membership-plan-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  margin: clamp(1rem, 2vw, 1.65rem) 0 0;
+  row-gap: clamp(1rem, 2.2vw, 1.75rem);
+}
+
+.membership-plan-list dt {
+  font: normal var(--member-entry-title, var(--type-story))/1.18 var(--display);
+  overflow-wrap: break-word;
+}
+
+.membership-plan-list dd {
+  max-inline-size: 45ch;
+  margin: .25rem 0 0;
+  overflow-wrap: break-word;
+}
 
 .room-layout {
   display: grid;
