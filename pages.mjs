@@ -21,7 +21,6 @@ function figure(photo, options) {
 }
 
 const accountNavigation = [
-  ['/account/', 'Материалы'],
   ['/account/guides/', 'Гиды'],
   ['/account/calendar/', 'Афиша'],
   ['/account/benefits/', 'Привилегии'],
@@ -228,7 +227,6 @@ function librarySection(section, profile) {
   const compareMembership = section.id === 'benefits' && profile.group === 'friend';
   return page(section.title, sectionUrl(section), `
   <div class="library-page">
-    <a class="guide-back" href="/account/">Материалы</a>
     <header class="library-heading">
       <h1>${escape(section.title)}</h1>
       ${section.description && !compareMembership ? `<p class="intro">${escape(section.description)}</p>` : ''}
