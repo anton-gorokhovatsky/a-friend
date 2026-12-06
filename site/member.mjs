@@ -156,21 +156,6 @@ function copyNode(source) {
   return tag === 'a' ? protectLink(element, source.getAttribute('href')) : element;
 }
 
-function addShortcuts() {
-  const links = document.createElement('ul');
-  links.setAttribute('role', 'list');
-  links.className = 'member-shortcuts';
-  for (const [label, route] of [['Гиды', '/account/guides/'], ['Привилегии', '/account/benefits/'], ['Афиша', '/account/calendar/']]) {
-    const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.textContent = label;
-    linkToAccount(link, route);
-    item.append(link);
-    links.append(item);
-  }
-  content.querySelector('.account-heading')?.after(links);
-}
-
 function showCabinet(html, route, focus = true) {
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -186,7 +171,6 @@ function showCabinet(html, route, focus = true) {
   const path = new URL(route, entry).pathname;
   content.parentElement.dataset.view = path === accountRoot ? 'home' : path.split('/')[2];
   content.replaceChildren(fragment);
-  if (path === accountRoot) addShortcuts();
   login.hidden = true;
   content.hidden = false;
   nav.hidden = false;

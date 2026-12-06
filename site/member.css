@@ -141,21 +141,6 @@
   color: var(--error);
 }
 
-.member-site .member-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 clamp(.9rem, 3vw, 1.5rem);
-  margin-block-start: .15rem;
-}
-
-.member-site .member-shortcuts a {
-  display: inline-flex;
-  align-items: center;
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  font: normal var(--type-body)/1.4 var(--label);
-}
-
 .member-site .account-feature {
   gap: .8rem clamp(1.35rem, 4vw, 3.5rem);
   margin-block-start: .65rem;
