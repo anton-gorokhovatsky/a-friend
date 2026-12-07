@@ -1,4 +1,4 @@
-import { cabinetFooter, cabinetNavigation, externalLinkMark } from './navigation.mjs';
+import { benefitsPath, cabinetFooter, cabinetNavigation, externalLinkMark, legacyMembershipPath } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
 import { roomDateMinimum, roomPath } from './room-form.mjs';
@@ -8,9 +8,8 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({
 })[char]);
 const paragraphs = texts => texts.map(text => `<p>${escape(text)}</p>`).join('\n');
 
-const subscriptionPath = '/account/membership/';
+const comparisonPath = benefitsPath + '#membership-current';
 const clubUrl = 'https://ahouseproject.com/club';
-const appPresentationUrl = 'https://s3.regru.cloud/aindex-media/uploads/2026/05/a-house-app.pdf';
 
 function picture(photo, { eager = false, thumbnail = false } = {}) {
   const src = photo.src || '/media/' + photo.file;
@@ -362,7 +361,6 @@ function membershipComparison() {
         <li>Экскурсия с куратором или участником выставки и печатный каталог A–Fest</li>
         <li>Приглашение на летний предпоказ нового Дома</li>
       </ul>
-      <p class="note">Условия карты A–Fest 2026. Порядок перехода на Plus сейчас не опубликован на сайте A–House.</p>
     </section>
   </div>`;
 }
@@ -477,7 +475,8 @@ function librarySection(section, profile, library) {
         <a href="${clubUrl}"><span>Клуб <span class="external-link-ending">A–House${externalLinkMark}</span></span></a>
       </div>
     </section>
-    ${showMembershipPlans ? membershipComparison() + membershipPlans() : ''}`;
+    ${membershipComparison()}
+    ${showMembershipPlans ? membershipPlans() : ''}`;
   } else {
     listing = libraryList(section, profile);
   }
@@ -622,7 +621,7 @@ function libraryItem(section, item, profile, library) {
   const documents = documentLinks(item, profile, library, press ? 'Скачать выпуск' : undefined);
   const videos = (item.videos || []).filter(video => library.participantMediaAllowed(video.asset, profile));
   const actions = [
-    item.membershipConfirmation && { href: '/account/membership/', label: 'Статус подписки' },
+    item.membershipConfirmation && { href: '/account/profile/', label: 'Статус подписки' },
     item.source && { href: item.source, label: item.sourceLabel || 'Публикация на сайте A–News' },
     ...(item.readingLinks || [])
   ].filter(Boolean);
@@ -702,10 +701,8 @@ function accountHome(profile, { librarySections, openingArticleId }) {
           </a>
         </li>
         <li>
-          <a class="home-update" href="${subscriptionPath}"
-            aria-labelledby="home-comparison" aria-describedby="home-comparison-description">
-            <h3 id="home-comparison">A–Friend и A–Friend+</h3>
-            <p id="home-comparison-description">Что входит в подписку и что давала карта Plus.</p>
+          <a class="home-update" href="${comparisonPath}">
+            <h3>A–Friend и A–Friend+</h3>
           </a>
         </li>
       </ul>
@@ -764,21 +761,6 @@ function accountProfile(profile) {
   </div>`, { profile });
 }
 
-function subscriptionComparison(profile) {
-  const title = 'A–Friend и A–Friend+';
-  return page(title, '/account/benefits/', `
-  <div class="library-page subscription-page">
-    <header class="library-heading">
-      <p class="note">Ваш доступ — ${escape(profile.subscription)}</p>
-      <h1>${escape(title)}</h1>
-    </header>
-    ${membershipComparison()}
-    <div class="offer-actions">
-      <a href="${appPresentationUrl}"><span>Презентация приложения <span class="external-link-ending">(PDF)${externalLinkMark}</span></span></a>
-    </div>
-  </div>`, { profile });
-}
-
 function calendarFavorites(profile) {
   return page('Избранное', calendarPath, `
   <div class="library-page">
@@ -798,7 +780,7 @@ export function createPages(library) {
     ['/account/', { render: profile => accountHome(profile, library) }],
     ['/account/search/', { render: (profile, params) => accountSearch(profile, params, library) }],
     ['/account/profile/', { render: accountProfile }],
-    [subscriptionPath, { render: subscriptionComparison }],
+    [legacyMembershipPath, { redirectTo: comparisonPath }],
     [roomPath, { render: roomPage }],
     ['/account/calendar/favorites/', { render: calendarFavorites }],
     ...librarySections.filter(section => section !== news)

@@ -28,6 +28,7 @@ stickyRegionSizes.observe(nav);
 stickyRegionSizes.observe(footer);
 
 const accountRoot = '/account/';
+const comparisonRoute = '/account/benefits/#membership-current';
 const sessionKey = 'a-friend.session';
 const sessionPattern = /^[a-f0-9]{64}$/;
 const sessionWorkerURL = new URL('session-worker.js', entry);
@@ -90,9 +91,9 @@ function accountRoute(value) {
     parameters.set('request', url.searchParams.get('request'));
   }
   const query = parameters.toString();
-  if (url.pathname === '/account/benefits/' && url.hash === '#membership-current') return '/account/membership/';
+  if (url.pathname === '/account/membership/') return comparisonRoute;
   const benefitAnchor = url.pathname === '/account/benefits/' &&
-    ['#membership-plans-title', '#benefits-partners'].includes(url.hash);
+    ['#membership-current', '#membership-plans-title', '#benefits-partners'].includes(url.hash);
   const pressAnchor = url.pathname === '/account/press/' && url.hash === '#press-articles-title';
   const keepAnchor = benefitAnchor || pressAnchor || url.hash === '#request-status';
   return url.pathname + (query ? '?' + query : '') + (keepAnchor ? url.hash : '');
@@ -107,7 +108,7 @@ function requestedRoute() {
   const path = location.pathname.slice(entry.pathname.length);
   if (path === 'about/') return '/account/benefits/';
   if (path === 'guides/saint-petersburg/') return '/account/guides/';
-  return accountRoute(accountRoot + path) || accountRoot;
+  return accountRoute(accountRoot + path + location.hash) || accountRoot;
 }
 
 function announce(message, focus = false) {
@@ -570,6 +571,8 @@ async function navigate(route, { push = false, previous, trigger, savedDraft = f
     if (remember) {
       history.replaceState(returnPoint, '');
       history.pushState(null, '', place(route));
+    } else if (route === comparisonRoute && location.href !== place(route)) {
+      history.replaceState(history.state, '', place(route));
     }
   } catch {
     if (controller.signal.aborted) return;

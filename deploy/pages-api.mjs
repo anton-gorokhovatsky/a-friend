@@ -1,3 +1,4 @@
+import { benefitsPath, legacyMembershipPath } from '../navigation.mjs';
 import { roomPath } from '../room-form.mjs';
 
 export const pagesApiPrefix = '/pages-api';
@@ -138,7 +139,8 @@ export async function handlePagesApi(request, env, handle) {
     return withCors(new Response(null, { status: media ? 404 : 401 }), origin);
   }
 
-  const response = await handle(nativeRequest(request, address, path, token, env.AF_PUBLIC_ORIGIN), env, {
+  const nativePath = path === legacyMembershipPath ? benefitsPath : path;
+  const response = await handle(nativeRequest(request, address, nativePath, token, env.AF_PUBLIC_ORIGIN), env, {
     requireSessionForMedia: true
   });
   return withCors(pagesResponse(response, address, path, request.method), origin);

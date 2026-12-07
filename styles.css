@@ -547,13 +547,6 @@ figcaption { margin-top: .55rem; }
   list-style: disc;
 }
 
-.membership-comparison .note {
-  max-inline-size: 46ch;
-  margin-block-start: .75rem;
-}
-
-.subscription-page .offer-actions { margin-block-start: var(--group); }
-
 .membership-plan-list {
   display: grid;
   column-gap: clamp(1.5rem, 5vw, 4rem);

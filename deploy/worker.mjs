@@ -146,6 +146,7 @@ async function handle(request, env, { requireSessionForMedia = false } = {}) {
   if (!page) return reply(404);
   if (!profile) return redirect('/login/?' + new URLSearchParams({ next: path === searchPath ? path + search : path }));
   if (page.groups && !page.groups.includes(profile.group)) return markup(request, 403, accessDenied(profile));
+  if (page.redirectTo) return redirect(page.redirectTo);
   if (path !== roomPath) return markup(request, 200, page.render(profile, searchParams));
   if (method === 'POST') {
     const form = await readForm(request, 6144);

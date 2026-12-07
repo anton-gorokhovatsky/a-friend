@@ -1,7 +1,10 @@
+export const benefitsPath = '/account/benefits/';
+export const legacyMembershipPath = '/account/membership/';
+
 export const cabinetNavigation = [
   ['/account/', 'Главная'],
   ['/account/guides/', 'Гиды'],
-  ['/account/benefits/', 'Привилегии'],
+  [benefitsPath, 'Привилегии'],
   ['/account/news/', 'A–News'],
   ['/account/calendar/', 'Афиша']
 ];

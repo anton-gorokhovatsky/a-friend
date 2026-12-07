@@ -211,6 +211,8 @@ const server = createServer(async (request, response) => {
       redirect(response, '/login/?' + new URLSearchParams({ next: destination }));
     } else if (accountPage?.groups && !accountPage.groups.includes(profile.group)) {
       html(request, response, 403, () => accessDenied(profile));
+    } else if (accountPage?.redirectTo) {
+      redirect(response, accountPage.redirectTo);
     } else if (path === roomPath) {
       const requests = await roomRequests.list(profile.accountId);
       const saved = requests.find(record => record.id === searchParams.get('request'));
