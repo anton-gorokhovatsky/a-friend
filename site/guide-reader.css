@@ -1,0 +1,87 @@
+.guide-reader {
+  min-inline-size: 0;
+  inline-size: min(100%, 41rem, 58svh);
+  margin-block: .4rem var(--member-entry-space, 1.25rem);
+}
+
+.guide-reader-toolbar {
+  position: sticky;
+  inset-block-start: var(--member-nav-height, 0px);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .35rem .75rem;
+  padding-block: .35rem;
+  background: var(--paper);
+}
+
+.guide-reader-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .3rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.guide-reader-controls .note {
+  margin: 0;
+  text-align: center;
+}
+
+.guide-reader-status {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.guide-reader-controls :is(button, select) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: .18rem .3rem;
+  border: 1px solid var(--control-rule);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: normal 1em / 1 var(--label);
+}
+
+.guide-reader-controls select { max-inline-size: 100%; }
+
+.guide-reader-controls button[aria-disabled='true'] {
+  border-color: var(--rule);
+  color: var(--quiet);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guide-reader-controls button:not([aria-disabled='true']):hover {
+    background: var(--panel);
+    cursor: pointer;
+  }
+}
+
+.guide-reader-frame {
+  overflow: auto;
+  max-inline-size: 100%;
+  border: 1px solid var(--rule);
+  scroll-margin-block-start: calc(var(--guide-toolbar-height, 56px) + .25rem);
+}
+
+.guide-reader-frame .pdfViewer {
+  --page-border: 0;
+  --page-margin: 0;
+  --page-bg-color: white;
+  inline-size: max-content;
+}
+
+.guide-reader-frame .pdfViewer .page {
+  margin: 0;
+  border: 0;
+}
+
+.guide-reader-frame .annotationLayer .linkAnnotation > a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px #141414;
+}

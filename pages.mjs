@@ -18,8 +18,7 @@ function picture(photo, { eager = false, thumbnail = false } = {}) {
 
 function figure(photo, options) {
   const caption = photo.caption || photo.credit;
-  const image = picture(photo, options);
-  return `<figure>${options?.guideCover ? `<span class="guide-cover">${image}</span>` : image}${caption ? `<figcaption>${escape(caption)}</figcaption>` : ''}</figure>`;
+  return `<figure>${picture(photo, options)}${caption ? `<figcaption>${escape(caption)}</figcaption>` : ''}</figure>`;
 }
 
 const accountNavigation = [
@@ -58,37 +57,50 @@ function page(title, selected, body, { profile } = {}) {
 </html>`;
 }
 
-function documentLinks(item, profile, library) {
-  const documents = (item.documents || []).filter(file => !file.asset || library.participantMediaAllowed(file.asset, profile));
+function readableDocuments(item, profile, library) {
+  return (item.documents || []).filter(file => !file.asset || library.participantMediaAllowed(file.asset, profile));
+}
+
+const documentUrl = file => file.asset ? '/account/media/' + file.asset : '/media/' + file.path;
+
+function documentLinks(item, profile, library, label) {
+  const documents = readableDocuments(item, profile, library);
   if (!documents.length) return '';
   return `<ul class="sources" aria-label="Издание" role="list">
-    ${documents.map(file => `<li><a href="${file.asset ? '/account/media/' + escape(file.asset) : '/media/' + escape(file.path)}">${escape(file.label)} · PDF</a></li>`).join('')}
+    ${documents.map(file => `<li><a href="${escape(documentUrl(file))}">${escape(label || file.label)} · PDF</a></li>`).join('')}
   </ul>`;
 }
 
 function readGuide(item, profile, library) {
   const guide = item.guide;
   const back = '/account/guides/';
-  const documents = documentLinks(item, profile, library);
-  const title = documents ? item.title : guide.city;
-  return page(title, back, `
-  <div class="guide-detail">
-    <a class="guide-back" href="${back}">Все путеводители A–Guide</a>
+  const [original, ...additional] = readableDocuments(item, profile, library);
+  return page(item.title, back, `
+  <article class="guide-detail">
+    <a class="guide-back" href="${back}">Все путеводители</a>
     <header class="guide-header">
-      <h1>${escape(title)}</h1>
-      ${documents ? `${documents}<h2 class="guide-article-title">${escape(guide.city)}</h2>` : ''}
-      <p class="intro">${escape(guide.summary)}</p>
-      <p class="note guide-credit">${escape(guide.credit)}</p>
+      <h1>${escape(item.title)}</h1>
+      ${item.summary ? `<p class="intro">${escape(item.summary)}</p>` : ''}
+      ${original ? `<div class="guide-edition">
+        <p class="note">${escape(['Полный путеводитель', itemMetadata(item)].filter(Boolean).join(' · '))}</p>
+        <a class="guide-download" href="${escape(documentUrl(original))}" download>Скачать PDF</a>
+      </div>` : ''}
     </header>
-    <section class="guide-body" aria-label="Места">
-      ${guide.places.map(place => `
-        <section>
+    ${guide ? `<details class="guide-excerpt"${original ? '' : ' open'}>
+      <summary>${escape(guide.city)} · фрагмент статьи</summary>
+      <div class="guide-body">
+        <p>${escape(guide.summary)}</p>
+        <p class="note guide-credit">${escape(guide.credit)}</p>
+        ${guide.places.map(place => `<section>
           <h2>${escape(place.title)}</h2>
           <p>${escape(place.text)}</p>
         </section>`).join('\n')}
-      <p class="issue-end"><a href="${escape(guide.source)}">Читать статью на сайте A–News</a></p>
-    </section>
-  </div>`, { profile });
+        <p class="issue-end"><a href="${escape(guide.source)}">Читать статью на сайте A–News</a></p>
+      </div>
+    </details>` : ''}
+    ${original ? `<section class="guide-reader" aria-label="Просмотр PDF"${item.openingPage ? ` data-opening-page="${escape(item.openingPage)}"` : ''}></section>` : ''}
+    ${additional.length ? documentLinks({ documents: additional }, profile, library) : ''}
+  </article>`, { profile });
 }
 
 export function login(next, { username = '', message = '' } = {}) {
@@ -147,37 +159,107 @@ function itemMetadata(item) {
   return [catalogDate(item.date), item.meta].filter(Boolean).join(' · ');
 }
 
-function libraryList(section, profile, titleTag = 'h2') {
-  const items = entriesFor(section, profile);
-  if (!items.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
+function libraryList(section, profile, titleTag = 'h2', items = entriesFor(section, profile)) {
+  const available = items.filter(item => itemUrl(section, item));
+  if (!available.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
+  if (section.id === 'news') available.sort((left, right) => (right.date || '').localeCompare(left.date || ''));
   return `<ul class="library-entries" role="list">
-    ${items.map(item => {
+    ${available.map(item => {
       const href = itemUrl(section, item);
-      const meta = itemMetadata(item);
-      const title = href
-        ? `<a href="${escape(href)}">${escape(item.title)}</a>`
-        : `<span>${escape(item.title)}</span>`;
+      const meta = section.id === 'guides' && item.documents?.length
+        ? ['PDF', itemMetadata(item)].filter(Boolean).join(' · ')
+        : itemMetadata(item);
+      const title = `<a href="${escape(href)}">${escape(item.title)}</a>`;
       const heading = `<${titleTag}>${title}</${titleTag}>`;
       const note = meta ? `<p class="note">${escape(meta)}</p>` : '';
+      const summary = section.id === 'benefits' ? item.paragraphs?.[0]?.split('. ', 1)[0] : item.summary;
       return `<li${item.photo ? ' class="library-entry-with-photo"' : ''}>
         ${item.photo ? picture(item.photo, { thumbnail: true }) : ''}
         <div>
-          ${section.id === 'guides' ? heading + note : note + heading}
-          ${item.summary ? `<p>${escape(item.summary)}</p>` : ''}
+          ${section.id === 'guides' ? heading : note + heading}
+          ${summary ? `<p>${escape(summary)}</p>` : ''}
+          ${section.id === 'guides' ? note : ''}
         </div>
       </li>`;
+    }).join('\n')}
+  </ul>`;
+}
+
+function publicationText(value) {
+  // Keep the typographer's groups on a line when they fit. An ordinary
+  // space inside the group gives an overlong pair somewhere to wrap.
+  const [caption, source] = value.split(/[ \u00a0]+(?=\|[ \u00a0]+A[–-][\p{L}]+$)/u);
+  const wrapped = typesetText(escape(caption)).split(/(<[^>]+>)/g).map(part => part.startsWith('<')
+    ? part
+    : part.replace(/[^\s]+(?:\u00a0[^\s]+)+/gu, words =>
+      '<span class="wrap-group">' + words.replaceAll('\u00a0', '&#32;') + '</span>')
+  ).join('').replace(/(?<![\p{L}>])A–Travel(?![\p{L}<])/gu, '<span class="project-name">$&</span>');
+  return source ? wrapped + ' <span class="project-name">' + escape(source) + '</span>' : wrapped;
+}
+
+function publicationCards(section, items, listClass, titleTag, { accessLabel } = {}) {
+  return `<ul class="${listClass}" role="list">
+    ${items.map((item, index) => {
+      const titleId = 'publication-' + (item.id || listClass + '-' + index);
+      const meta = [itemMetadata(item), accessLabel].filter(Boolean).join(' · ');
+      return `<li><a class="publication-card" href="${escape(itemUrl(section, item))}" aria-labelledby="${escape(titleId)}">
+        ${item.photo ? `<figure class="publication-cover">${picture(item.photo, { thumbnail: true })}</figure>` : ''}
+        <div class="publication-copy">
+          <${titleTag} class="publication-title" id="${escape(titleId)}">${publicationText(item.title)}</${titleTag}>
+          ${meta ? `<p class="note">${publicationText(meta)}</p>` : ''}
+          ${item.summary ? `<p class="publication-summary">${publicationText(item.summary)}</p>` : ''}
+        </div>
+      </a></li>`;
     }).join('')}
   </ul>`;
+}
+
+function curatorialList(section, items, profile, library) {
+  const publications = items.filter(item => itemUrl(section, item) && (
+    item.href || item.html || item.paragraphs?.length || item.source || item.readingLinks?.length ||
+    readableDocuments(item, profile, library).length ||
+    item.videos?.some(video => library.participantMediaAllowed(video.asset, profile))
+  ));
+  if (!publications.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
+  return publicationCards(section, publications, 'curatorial-grid', 'h2');
+}
+
+function pressList(section, items, profile, library) {
+  const editions = [];
+  const articles = [];
+  for (const item of items) {
+    if (!itemUrl(section, item)) continue;
+    if (readableDocuments(item, profile, library).length) editions.push(item);
+    else if (item.readingLinks?.length || item.html || item.paragraphs?.length) articles.push(item);
+  }
+  if (!editions.length && !articles.length) {
+    return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
+  }
+
+  return `
+    ${editions.length ? `<section class="press-archive" aria-labelledby="press-archive-title">
+      <header class="press-archive-heading">
+        <h2 class="press-group-title" id="press-archive-title">Выпуски целиком</h2>
+        ${articles.length ? `<a class="press-articles-link" href="${sectionUrl(section)}#press-articles-title">Статьи из выпусков</a>` : ''}
+      </header>
+      ${publicationCards(section, editions, 'press-editions', 'h3')}
+    </section>` : ''}
+    ${articles.length ? `<section class="press-articles" aria-labelledby="press-articles-title">
+      <h2 class="press-group-title" id="press-articles-title">Статьи из выпусков</h2>
+      ${publicationCards(section, articles, 'press-article-list', 'h3', {
+        accessLabel: 'Доступны отдельные материалы'
+      })}
+    </section>` : ''}`;
 }
 
 function membershipComparison() {
   return `
   <div class="membership-comparison">
     <section aria-labelledby="membership-current">
-      <h2 id="membership-current">
+      <h3 id="membership-current">
         <span class="membership-tier-label">Уже в подписке</span>
         A–Friend
-      </h2>
+      </h3>
       <ul role="list">
         <li>Путеводители A–Guide, новости A–News и издания A–Press</li>
         <li>Кураторские подборки, эфиры и записи</li>
@@ -185,10 +267,10 @@ function membershipComparison() {
       </ul>
     </section>
     <section aria-labelledby="membership-next">
-      <h2 id="membership-next">
+      <h3 id="membership-next">
         <span class="membership-tier-label">Добавится с членством</span>
         A–Member
-      </h2>
+      </h3>
       <ul role="list">
         <li>Клубный доступ в Дом A–House</li>
         <li>Закрытые встречи, лекции, выставки и события резидентов</li>
@@ -238,37 +320,54 @@ function membershipPlans() {
   </section>`;
 }
 
-function librarySection(section, profile) {
-  const compareMembership = section.id === 'benefits' && profile.group === 'friend';
+function librarySection(section, profile, library) {
+  const benefits = section.id === 'benefits';
+  const compareMembership = benefits && profile.group === 'friend';
   const items = entriesFor(section, profile);
   const title = sectionTitle(section);
-  let intro = section.description;
-  if (section.id === 'calendar' && items.length &&
-      items.every(item => item.summary === 'Запись через афишу недоступна.')) {
-    intro = 'В афише пока нет событий с открытой записью.';
-  }
-  if (section.id === 'library' && items.length && items.every(item => !itemUrl(section, item))) {
-    intro = 'В веб-кабинете пока доступны только названия изданий.';
+  let intro = benefits ? '' : section.description;
+  let listing;
+  if (section.id === 'curatorial') {
+    intro = 'Подборки редакции A–House.';
+    listing = curatorialList(section, items, profile, library);
+  } else if (section.id === 'press') {
+    listing = pressList(section, items, profile, library);
+  } else if (section.id === 'calendar') {
+    const current = items.filter(item => !item.archived);
+    const archived = items.filter(item => item.archived);
+    if (!current.some(item => item.summary !== 'Запись через афишу недоступна.')) {
+      intro = 'В афише пока нет событий с открытой записью.';
+    }
+    listing = `${current.length ? libraryList(section, profile, 'h2', current) : ''}
+      ${archived.length ? `<section class="calendar-archive" aria-labelledby="archive-title">
+        <h2 id="archive-title">Архив афиши</h2>
+        ${libraryList(section, profile, 'h3', archived)}
+      </section>` : ''}`;
+  } else if (benefits) {
+    listing = `<section class="benefits-partners" aria-labelledby="benefits-partners">
+      <h2 id="benefits-partners">Предложения партнёров</h2>
+      ${libraryList(section, profile, 'h3')}
+    </section>
+    <section class="library-related" aria-labelledby="house-services">
+      <h2 id="house-services">В Доме A–House</h2>
+      <a href="${roomPath}">Переговорная Mantera</a>
+      <p>Подготовить черновик запроса на встречу.</p>
+    </section>
+    ${compareMembership ? `<section class="membership-levels" aria-labelledby="membership-levels-title">
+      <h2 id="membership-levels-title">Подписка и членство</h2>
+      ${membershipComparison()}
+    </section>
+    ${membershipPlans()}` : ''}`;
+  } else {
+    listing = libraryList(section, profile);
   }
   return page(title, sectionUrl(section), `
   <div class="library-page">
     <header class="library-heading">
       <h1>${escape(title)}</h1>
-      ${intro && !compareMembership ? `<p class="intro">${escape(intro)}</p>` : ''}
+      ${intro ? `<p class="intro">${escape(intro)}</p>` : ''}
     </header>
-    ${compareMembership ? `
-      ${membershipComparison()}
-      <section class="benefits-partners" aria-labelledby="benefits-partners">
-        <h2 id="benefits-partners">Предложения партнёров</h2>
-        ${libraryList(section, profile, 'h3')}
-      </section>` : libraryList(section, profile)}
-    ${section.id === 'benefits' ? `
-      <section class="library-related" aria-labelledby="house-services">
-        <h2 id="house-services">В Доме A–House</h2>
-        <a href="${roomPath}">Переговорная Mantera</a>
-        <p>Подготовить черновик запроса на встречу.</p>
-      </section>` : ''}
-    ${compareMembership ? membershipPlans() : ''}
+    ${listing}
   </div>`, { profile });
 }
 
@@ -343,35 +442,38 @@ function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, error
 }
 
 function libraryItem(section, item, profile, library) {
-  if (item.guide) return readGuide(item, profile, library);
+  if (section.id === 'guides') return readGuide(item, profile, library);
   const meta = itemMetadata(item);
-  const documents = documentLinks(item, profile, library);
-  const guide = section.id === 'guides';
+  const press = section.id === 'press';
+  const documents = documentLinks(item, profile, library, press ? 'Скачать выпуск' : undefined);
   const videos = (item.videos || []).filter(video => library.participantMediaAllowed(video.asset, profile));
   const actions = [
     item.membershipConfirmation && { href: '/account/membership/', label: 'Показать подписку' },
     item.source && { href: item.source, label: item.sourceLabel || 'Публикация на сайте A–News' },
     ...(item.readingLinks || [])
   ].filter(Boolean);
+  const readingActions = actions.length ? `<ul class="issue-end library-actions" role="list">
+    ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
+  </ul>` : '';
   return page(item.title, sectionUrl(section), `
-  <article class="library-page library-article${guide ? ' guide-original' : ''}">
+  <article class="library-page library-article">
     <a class="guide-back" href="${sectionUrl(section)}">${escape(sectionTitle(section))}</a>
     <header class="library-heading">
       ${meta ? `<p class="note">${escape(meta)}</p>` : ''}
       <h1>${escape(item.title)}</h1>
       ${item.summary ? `<p class="intro">${escape(item.summary)}</p>` : ''}
-      ${guide ? documents : ''}
     </header>
-    ${item.photo ? figure(item.photo, { eager: true, guideCover: guide }) : ''}
+    ${press ? documents + readingActions : ''}
+    ${item.photo ? figure(item.photo, { eager: true }) : ''}
     ${item.html || item.paragraphs ? `<div class="library-prose prose">${item.html || paragraphs(item.paragraphs)}</div>` : ''}
     ${videos.length ? `<div class="library-videos">
-      ${videos.map(video => `<video controls playsinline preload="metadata" src="/account/media/${escape(video.asset)}"
-        aria-label="${escape(item.title + '. ' + video.label)}"></video>`).join('')}
+      ${videos.map(video => {
+        const dimensions = video.width && video.height ? ` width="${video.width}" height="${video.height}"` : '';
+        return `<video controls playsinline preload="metadata" src="/account/media/${escape(video.asset)}"${dimensions}
+          aria-label="${escape(item.title + '. ' + video.label)}"></video>`;
+      }).join('')}
     </div>` : ''}
-    ${guide ? '' : documents}
-    ${actions.length ? `<ul class="issue-end library-actions" role="list">
-      ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
-    </ul>` : ''}
+    ${press ? '' : documents + readingActions}
   </article>`, { profile });
 }
 
@@ -400,9 +502,8 @@ function accountHome(profile, { librarySections, openingArticleId }) {
     const section = sections.get(id);
     const href = sectionUrl(section);
     const title = cabinetNavigation.find(([path]) => path === href)[1];
-    const destination = id === 'benefits' && profile.group === 'friend' ? href + '#benefits-partners' : href;
     return `<li>
-      <a class="home-tile" href="${destination}">
+      <a class="home-tile" href="${href}">
         <span class="home-tile-media">${photos[id] ? picture(photos[id], { thumbnail: true }) : ''}</span>
         <span class="home-tile-title">${escape(title)}</span>
         <span class="home-tile-note">${escape(notes[id])}</span>
@@ -463,9 +564,8 @@ function accountSearch(profile, params, { librarySections }) {
   <div class="library-page">
     <header class="library-heading"><h1>Поиск</h1></header>
     <form class="account-search" action="/account/search/" method="get" role="search">
-      <label class="sr-only" for="account-query">Название материала, города или рубрики</label>
-      <input id="account-query" name="q" type="search" value="${escape(query)}" maxlength="80"
-        placeholder="Название материала, города или рубрики" required>
+      <label for="account-query">Название материала, города или рубрики</label>
+      <input id="account-query" name="q" type="search" value="${escape(query)}" maxlength="80" required>
       <button class="action" type="submit">Найти</button>
     </form>
     ${query && !matches.length ? '<p class="library-empty">По этому запросу ничего не нашлось.</p>' : ''}
@@ -524,7 +624,7 @@ export function createPages(library) {
     ['/account/membership/', { render: membershipConfirmation }],
     [roomPath, { render: roomPage }],
     ['/account/calendar/favorites/', { render: calendarFavorites }],
-    ...librarySections.map(section => [sectionUrl(section), { render: profile => librarySection(section, profile) }]),
+    ...librarySections.map(section => [sectionUrl(section), { render: profile => librarySection(section, profile, library) }]),
     ...librarySections.flatMap(section => section.items
       .filter(item => item.id)
       .map(item => [itemUrl(section, item), {

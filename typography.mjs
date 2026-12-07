@@ -51,12 +51,14 @@ function russianSpacing(text) {
     .replace(/(?<=№)[ \u00a0](?=\d)/gu, '\u202f')
     .replace(/(?<=\d)[ \u00a0](?=\d{3}(?:[ \u00a0\u202f]\d{3})*(?:[,.]\d+)?[ \u00a0]₽)/gu, '\u202f')
     .replace(/(?<=\d) (?=₽|%|(?:минут[ауы]?|час(?:а|ов)?|год(?:а|у)?|лет|г\.)(?!\p{L}))/giu, '\u00a0')
+    .replace(/(?<=\d) (?=МБ(?!\p{L}))/gu, '\u00a0')
     .replace(/(?<!\p{L})((?:пер|д|стр|ст|ч|п|пп|подп|абз)\.,?) (?=\d)/giu, '$1\u00a0')
     .replace(/(?<=\S) (?=[—·](?:\s|$))/gu, '\u00a0');
 }
 
 function headingHyphens(text) {
   return text
+    .replace(/(?<!\p{L})(Калинин)(град)(ская)(?!\p{L})/giu, '$1\u00ad$2\u00ad$3')
     .replace(/(?<!\p{L})(после)\u00a0(?=\p{L})/giu, '$1 ')
     .replace(/(?<!\p{L})(привиле)(гии)(?!\p{L})/giu, '$1\u00ad$2')
     .replace(/(?<!\p{L})(реконструк)(ци[ияю])(?!\p{L})/giu, '<span class="wrap-group">$1\u00ad$2</span>')

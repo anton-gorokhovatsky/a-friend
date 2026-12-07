@@ -27,6 +27,40 @@ const sources = {
       duplicateOf: 'AD Architectural Digest Italia, June 2026'
     }]
   ]),
+  curatorial: new Map([
+    ['restorative-hotels', {
+      title: 'Отели для восстановления',
+      meta: 'A–Sport',
+      summary: 'Рекомендации из подборки A–Travel.'
+    }]
+  ]),
+  'on-air': new Map([
+    ['art-basel', {
+      title: 'Ярмарка Art Basel',
+      meta: 'Видео',
+      videoSizes: { 'art-basel-1.mp4': { width: 720, height: 1280 } }
+    }],
+    ['3daysofdesign', {
+      title: '3daysofdesign в Копенгагене',
+      date: '2026-06-05',
+      meta: 'Гид'
+    }],
+    ['venice-sample', {
+      title: 'Венецианская биеннале',
+      meta: 'Два видео',
+      videoSizes: {
+        'venice-sample-1.mp4': { width: 480, height: 640 },
+        'venice-sample-2.mp4': { width: 624, height: 832 }
+      }
+    }]
+  ]),
+  calendar: new Map([
+    ['collectible-design-gordyusheva', {
+      date: '2026-09-21',
+      meta: '19:30–21:00 · A–House',
+      archived: true
+    }]
+  ]),
   school: new Map([
     ['Архитектура', {
       id: 'architecture',
@@ -43,6 +77,7 @@ const sources = {
       ]
     }],
     ['a-fest-2026', {
+      title: 'A–Fest 2026',
       summary: 'Записи презентации выставки «Архитектура 2.0» и лекции об инфраструктуре связи.',
       readingLinks: [
         {
@@ -55,6 +90,14 @@ const sources = {
   press: new Map([
     ['A–Sport (04)', {
       id: 'a-sport-04',
+      title: 'A–Sport (04) «Глубина»',
+      date: '2026-09-05',
+      photo: {
+        src: 'https://anton-gorokhovatsky.github.io/a-house/media/press/a-sport-04-cover.jpg',
+        width: 170,
+        height: 340,
+        alt: 'Пловец на обложке A–Sport № 4 «Глубина»'
+      },
       summary: 'Два материала из печатного номера доступны на сайте A–News.',
       readingLinks: [
         {
@@ -69,6 +112,14 @@ const sources = {
     }],
     ['A–News (08)', {
       id: 'a-news-08',
+      title: 'A–News (08) «Бумага»',
+      date: '2026-09-03',
+      photo: {
+        src: 'https://anton-gorokhovatsky.github.io/a-house/media/press/a-news-08-cover.jpg',
+        width: 414,
+        height: 588,
+        alt: 'Художник рядом со стопкой бумаги на обложке A–News № 8 «Бумага»'
+      },
       summary: 'Выпуск о бумаге, подготовленный вместе с Cosmoscow.',
       readingLinks: [
         {
@@ -96,11 +147,16 @@ export function withCatalogSources(sections) {
       const source = sectionSources.get(item.id || item.title);
       if (!source || item.href) return [item];
 
-      const { duplicateOf, readingLinks, ...reading } = source;
+      const { duplicateOf, readingLinks, videoSizes, ...reading } = source;
       if (duplicateOf && section.items.some(other => other.title === duplicateOf &&
         JSON.stringify(other.groups) === JSON.stringify(item.groups))) return [];
 
       const supplemented = { ...item, ...reading };
+      if (videoSizes && item.videos) {
+        supplemented.videos = item.videos.map(video => ({
+          ...video, ...videoSizes[video.asset]
+        }));
+      }
       if (readingLinks) {
         const existing = item.readingLinks || [];
         const existingUrls = new Set([item.source, ...existing.map(link => link.href)]);

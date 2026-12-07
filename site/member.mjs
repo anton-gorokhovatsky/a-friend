@@ -11,9 +11,15 @@ loginError.hidden = true;
 signIn.querySelector('button').before(loginError);
 const status = document.querySelector('.member-status');
 const masthead = document.querySelector('.member-masthead');
-const nav = masthead.querySelector('.member-nav');
+const nav = document.querySelector('.member-nav');
 const navLinks = Array.from(nav.querySelectorAll('a'));
 const signOut = document.querySelector('.member-signout');
+
+function sizeNavigation() {
+  document.documentElement.style.setProperty('--member-nav-height', nav.offsetHeight + 'px');
+}
+
+new ResizeObserver(sizeNavigation).observe(nav);
 
 const accountRoot = '/account/';
 const sessionKey = 'a-friend.session';
@@ -23,6 +29,7 @@ const allowedElements = new Set(
 );
 const formFields = new Set('date end format guests id q start'.split(' '));
 const globalAttributes = new Set('class id lang role tabindex title'.split(' '));
+const pressCoverPattern = /^https:\/\/anton-gorokhovatsky\.github\.io\/a-house\/media\/press\/[a-z0-9-]+-cover\.jpg$/i;
 const assetPattern = /^\/(?:account\/media\/|media\/|article-media\/)(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.[a-z0-9]+$/i;
 
 let session = '';
@@ -30,6 +37,7 @@ let navigationRequest;
 let currentRender;
 let observer;
 const assetUrls = new Set();
+const guideDownloads = new WeakMap();
 
 function savedSession() {
   try {
@@ -64,7 +72,9 @@ function accountRoute(value) {
   const query = parameters.toString();
   const benefitAnchor = url.pathname === '/account/benefits/' &&
     ['#membership-plans-title', '#membership-current', '#benefits-partners'].includes(url.hash);
-  return url.pathname + (query ? '?' + query : '') + (benefitAnchor || url.hash === '#request-status' ? url.hash : '');
+  const pressAnchor = url.pathname === '/account/press/' && url.hash === '#press-articles-title';
+  const keepAnchor = benefitAnchor || pressAnchor || url.hash === '#request-status';
+  return url.pathname + (query ? '?' + query : '') + (keepAnchor ? url.hash : '');
 }
 
 function place(route) {
@@ -142,7 +152,7 @@ function protectLink(element, href) {
   if (assetPattern.test(href)) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'member-file';
+    button.className = element.classList.contains('guide-download') ? 'member-file guide-download' : 'member-file';
     button.dataset.file = href;
     button.textContent = element.textContent;
     const message = document.createElement('span');
@@ -181,18 +191,38 @@ function copyNode(source) {
     if (globalAttributes.has(attr.name) || /^aria-[a-z-]+$/.test(attr.name)) element.setAttribute(attr.name, attr.value);
   }
   if (tag === 'img' || tag === 'video') {
-    markAsset(element, source.getAttribute('src'));
+    const src = source.getAttribute('src');
+    if (tag === 'img' && pressCoverPattern.test(src || '')) {
+      element.loading = 'lazy';
+      element.decoding = 'async';
+      element.src = src;
+    } else {
+      markAsset(element, src);
+    }
+    for (const key of ['width', 'height']) {
+      const size = source.getAttribute(key);
+      if (/^[1-9]\d{0,3}$/.test(size || '')) element.setAttribute(key, size);
+    }
     if (tag === 'img') {
       element.alt = source.getAttribute('alt') || '';
-      for (const key of ['width', 'height']) {
-        const size = source.getAttribute(key);
-        if (/^[1-9]\d{0,3}$/.test(size || '')) element.setAttribute(key, size);
+      if (element.width && element.height) {
+        element.style.setProperty('--image-width', element.width + 'px');
+        element.style.setProperty('--image-ratio', String(element.width / element.height));
       }
     } else {
       element.controls = true;
       element.playsInline = true;
       element.preload = 'none';
+      if (element.width && element.height) {
+        element.style.setProperty('--video-width', element.width + 'px');
+        element.style.setProperty('--video-ratio', String(element.width / element.height));
+      }
     }
+  }
+  if (tag === 'details') element.open = source.hasAttribute('open');
+  if (tag === 'section' && element.classList.contains('guide-reader')) {
+    const openingPage = source.getAttribute('data-opening-page');
+    if (/^[1-9]\d{0,2}$/.test(openingPage || '')) element.dataset.openingPage = openingPage;
   }
   if (tag === 'form') {
     const route = source.getAttribute('action');
@@ -210,21 +240,13 @@ function copyNode(source) {
     const node = copyNode(child);
     if (node) element.append(node);
   }
-  if (element.classList.contains('guide-cover')) {
-    const image = element.querySelector('img[width][height]');
-    if (image) {
-      const width = Number(image.getAttribute('width'));
-      const height = Number(image.getAttribute('height'));
-      element.style.setProperty('--cover-width', width + 'px');
-      element.style.setProperty('--cover-ratio', String(width / height));
-    }
-  }
   return tag === 'a' ? protectLink(element, source.getAttribute('href')) : element;
 }
 
 function linksTo(route, region) {
-  const within = region === 'masthead' ? masthead : content;
-  return Array.from(within.querySelectorAll('a[data-route]')).filter(link => link.dataset.route === route);
+  const regions = region === 'masthead' ? [masthead, nav] : [content];
+  return regions.flatMap(element => Array.from(element.querySelectorAll('a[data-route]')))
+    .filter(link => link.dataset.route === route);
 }
 
 function updateNavigation(path, section) {
@@ -236,9 +258,16 @@ function updateNavigation(path, section) {
     else link.removeAttribute('aria-current');
   }
   nav.hidden = false;
+  sizeNavigation();
+  if (current) {
+    const active = current.getBoundingClientRect();
+    const strip = nav.getBoundingClientRect();
+    if (active.left < strip.left) nav.scrollLeft += active.left - strip.left;
+    if (active.right > strip.right) nav.scrollLeft += active.right - strip.right;
+  }
 }
 
-function showCabinet(html, route, previous) {
+function showCabinet(html, route, previous, showHeadingFocus = false) {
   const template = document.createElement('template');
   template.innerHTML = html;
   const main = template.content.querySelector('main');
@@ -264,27 +293,63 @@ function showCabinet(html, route, previous) {
   document.title = pageTitle || heading.textContent + ' — A–Friend';
   announce('');
   loadImages(content, currentRender.signal);
+  if (path.startsWith('/account/guides/')) loadGuide(content, currentRender.signal);
   const returningTo = previous?.via && linksTo(previous.via, previous.region)[previous.index];
   const fragmentId = new URL(route, entry).hash.slice(1);
   const destination = fragmentId && content.querySelector('#' + fragmentId);
   const target = content.querySelector('[aria-invalid="true"]') || returningTo || destination || heading;
   if (!target.matches('input, textarea, button, a[href]')) target.tabIndex = -1;
+  if (target === heading && !showHeadingFocus) heading.classList.add('route-heading');
   target.focus({ preventScroll: true });
   if (target === returningTo) window.scrollTo(0, previous.scrollY);
   else if (target === heading) window.scrollTo(0, 0);
   else if (target === destination && path === '/account/benefits/') {
     (target.closest('.membership-plans') || target).scrollIntoView({ block: 'start' });
-  } else target.scrollIntoView({ block: 'nearest' });
+  } else if (target === destination) target.scrollIntoView({ block: 'start' });
+  else target.scrollIntoView({ block: 'nearest' });
 }
 
-async function fetchFile(path, signal) {
+async function fetchBlob(path, signal) {
   const response = await request(path, { signal });
   if (!response.ok) throw new Error('File unavailable');
   const blob = await response.blob();
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  return blob;
+}
+
+function registerFile(blob) {
   const url = URL.createObjectURL(blob);
   assetUrls.add(url);
   return url;
+}
+
+async function loadGuide(root, signal) {
+  const reader = root.querySelector('.guide-reader');
+  const download = root.querySelector('button.guide-download[data-file]');
+  if (!reader || !download || !/\.pdf$/i.test(download.dataset.file)) return;
+  let loadingDocument;
+  const loadDocument = () => {
+    loadingDocument ??= fetchBlob(download.dataset.file, signal).catch(error => {
+      loadingDocument = undefined;
+      throw error;
+    });
+    return loadingDocument;
+  };
+  guideDownloads.set(download, loadDocument);
+  reader.textContent = 'Загружаем путеводитель…';
+  try {
+    const { mountGuideReader } = await import('./guide-reader.js');
+    if (!signal.aborted) {
+      await mountGuideReader(reader, { loadDocument, signal, openingPage: Number(reader.dataset.openingPage) });
+    }
+  } catch {
+    if (!signal.aborted) {
+      const message = document.createElement('p');
+      message.setAttribute('role', 'status');
+      message.textContent = 'Просмотр недоступен. Путеводитель можно скачать.';
+      reader.replaceChildren(message);
+    }
+  }
 }
 
 function loadImages(root, signal) {
@@ -292,8 +357,8 @@ function loadImages(root, signal) {
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue;
       observer.unobserve(target);
-      fetchFile(target.dataset.memberAsset, signal).then(url => {
-        if (!signal.aborted && target.isConnected) target.src = url;
+      fetchBlob(target.dataset.memberAsset, signal).then(blob => {
+        if (!signal.aborted && target.isConnected) target.src = registerFile(blob);
       }).catch(() => {});
     }
   }, { rootMargin: '200px' });
@@ -335,10 +400,10 @@ function shellError(message, route, retryLabel) {
   window.scrollTo(0, 0);
 }
 
-async function navigate(route, { push = false, previous, trigger, savedDraft = false } = {}) {
+async function navigate(route, { push = false, previous, trigger, savedDraft = false, showHeadingFocus = false } = {}) {
   if (!session) return;
   const remember = push && location.href !== place(route);
-  const region = trigger && masthead.contains(trigger) ? 'masthead' : 'content';
+  const region = trigger && (masthead.contains(trigger) || nav.contains(trigger)) ? 'masthead' : 'content';
   const index = remember && trigger ? linksTo(route, region).indexOf(trigger) : -1;
   const returnPoint = index < 0 ? null : { scrollY: window.scrollY, via: route, index, region };
   navigationRequest?.abort();
@@ -356,7 +421,7 @@ async function navigate(route, { push = false, previous, trigger, savedDraft = f
       if (!response.ok && response.status !== 403) throw new Error('Request failed');
       const html = await response.text();
       if (controller.signal.aborted) return;
-      showCabinet(html, route, previous);
+      showCabinet(html, route, previous, showHeadingFocus);
     }
     if (remember) {
       history.replaceState(returnPoint, '');
@@ -382,11 +447,12 @@ async function openFile(button) {
   button.setAttribute('aria-disabled', 'true');
   message.textContent = 'Загружаем файл…';
   try {
-    const url = await fetchFile(button.dataset.file, controller.signal);
-    if (!button.isConnected) return;
+    const loadDocument = guideDownloads.get(button);
+    const blob = await (loadDocument ? loadDocument() : fetchBlob(button.dataset.file, controller.signal));
+    if (controller.signal.aborted || !button.isConnected) return;
     const link = document.createElement('a');
-    link.className = 'member-file';
-    link.href = url;
+    link.className = button.className;
+    link.href = registerFile(blob);
     link.textContent = button.textContent;
     link.download = button.dataset.file.split('/').at(-1);
     const keepFocus = document.activeElement === button;
@@ -445,7 +511,7 @@ document.addEventListener('click', event => {
   }
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
   event.preventDefault();
-  navigate(trigger.dataset.route, { push: true, trigger });
+  navigate(trigger.dataset.route, { push: true, trigger, showHeadingFocus: event.detail === 0 });
 });
 
 content.addEventListener('submit', async event => {
@@ -485,8 +551,13 @@ content.addEventListener('submit', async event => {
 });
 
 document.querySelector('.skip').addEventListener('click', event => {
+  const heading = (content.hidden ? login : content).querySelector('h1');
+  if (!heading) return;
   event.preventDefault();
-  document.querySelector('#content').focus();
+  heading.tabIndex = -1;
+  heading.classList.remove('route-heading');
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: 'start' });
 });
 history.scrollRestoration = 'manual';
 window.addEventListener('popstate', event => navigate(requestedRoute(), { previous: event.state }));
