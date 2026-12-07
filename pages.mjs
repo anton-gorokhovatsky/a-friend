@@ -357,13 +357,13 @@ function membershipComparison() {
       </ul>
     </section>
     <section aria-labelledby="membership-next">
-      <h2 id="membership-next">Добавлялось с A–Friend+</h2>
+      <h2 id="membership-next">Преимущества A–Friend+</h2>
       <ul role="list">
         <li>Возможность бронировать пространства Дома A–House</li>
         <li>Экскурсия с куратором или участником выставки и печатный каталог A–Fest</li>
         <li>Приглашение на летний предпоказ нового Дома</li>
       </ul>
-      <p class="note">На A–Fest 2026 доступ к приложению входил в обе карты. Порядок перехода на Plus сейчас не опубликован на сайте A–House.</p>
+      <p class="note">Условия карты A–Fest 2026. Порядок перехода на Plus сейчас не опубликован на сайте A–House.</p>
       <a class="action" href="${festivalCardsUrl}">Открыть архив карты A–Fest 2026</a>
     </section>
   </div>`;
