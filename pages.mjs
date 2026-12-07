@@ -1,9 +1,7 @@
-import { cabinetNavigation } from './navigation.mjs';
+import { cabinetFooter, cabinetNavigation } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
 import { roomDateMinimum, roomPath } from './room-form.mjs';
-
-const site = 'https://anton-gorokhovatsky.github.io/a-house/';
 
 const escape = text => String(text).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -52,7 +50,7 @@ function page(title, selected, body, { profile } = {}) {
     ${nav ? `<nav aria-label="Разделы A–Friend"><ul role="list">${nav}</ul></nav>` : ''}
   </header>
   <main class="wrap" id="content" tabindex="-1">${profile ? typesetText(body) : body}</main>
-  <footer class="footer wrap"><a href="${site}">Сайт A–House</a></footer>
+  ${cabinetFooter}
 </body>
 </html>`;
 }
@@ -221,26 +219,30 @@ const newsModes = [
 ];
 const suggestedNews = ['bilbao', 'badaevsky-design', 'vyksa-residency'];
 
-function newsCard(section, item, { titleTag = 'h2', showDate = true, showSummary = false, lead = false } = {}) {
+function newsMetadata(item, showDate = true) {
   const published = showDate && catalogDate(item.date);
+  if (!published && !item.meta) return '';
+  const date = published ? `<time datetime="${escape(item.date)}">${escape(published)}</time>` : '';
+  const rubric = item.meta ? `<span>${escape(item.meta)}</span>` : '';
+  return `<p class="note news-meta">${[date, rubric].filter(Boolean).join(' ')}</p>`;
+}
+
+function newsCard(section, item, { titleTag = 'h2', showDate = true, showSummary = false, lead = false } = {}) {
   const rubric = item.meta;
   const rubricPrefix = rubric + ':';
   const subject = rubric && item.title.startsWith(rubricPrefix)
     ? item.title.slice(rubricPrefix.length).trimStart()
     : '';
   const headline = subject ? subject.charAt(0).toLocaleUpperCase('ru') + subject.slice(1) : item.title;
-  const metadata = [
-    published ? `<time datetime="${escape(item.date)}">${escape(published)}</time>` : '',
-    rubric ? escape(rubric) : ''
-  ].filter(Boolean).join(' · ');
+  const metadata = newsMetadata(item, showDate);
   const headingId = item.id ? `news-title-${escape(item.id)}` : '';
+  const heading = `<${titleTag}${headingId ? ` id="${headingId}"` : ''}>${publicationText(headline)}</${titleTag}>`;
   const linkName = subject ? `aria-label="${escape(item.title)}"`
     : headingId ? `aria-labelledby="${headingId}"` : '';
   return `<a class="news-card${lead ? ' news-lead' : ''}" href="${escape(itemUrl(section, item))}" ${linkName}>
     ${item.photo ? `<figure class="news-photo">${picture(item.photo, { eager: lead, thumbnail: true })}</figure>` : ''}
     <div class="news-copy">
-      ${metadata ? `<p class="note">${metadata}</p>` : ''}
-      <${titleTag}${headingId ? ` id="${headingId}"` : ''}>${publicationText(headline)}</${titleTag}>
+      ${lead ? heading + metadata : metadata + heading}
       ${showSummary && item.summary ? `<p class="news-dek">${escape(item.summary)}</p>` : ''}
     </div>
   </a>`;
@@ -282,7 +284,7 @@ function newsFocus(section, articles, openingArticleId) {
   </div>
   ${recent.length ? `<section class="news-more" aria-labelledby="news-more-title">
     <header class="news-more-heading">
-      <h2 id="news-more-title">Ещё в A–News</h2>
+      <h2 id="news-more-title">Последние публикации</h2>
       <a href="${newsModes[1].path}">Все публикации по дате</a>
     </header>
     <ul class="news-grid" role="list">${recent.map(article => `<li>${newsCard(section, article, {
@@ -592,8 +594,11 @@ function partnerOffer(section, item, profile) {
 function libraryItem(section, item, profile, library) {
   if (section.id === 'guides') return readGuide(item, profile, library);
   if (section.id === 'benefits') return partnerOffer(section, item, profile);
+  const news = section.id === 'news';
   const meta = itemMetadata(item);
+  const metadata = news ? newsMetadata(item) : (meta ? `<p class="note">${escape(meta)}</p>` : '');
   const press = section.id === 'press';
+  const actionsAbovePhoto = press || (news && item.source && !item.html && !item.paragraphs?.length);
   const documents = documentLinks(item, profile, library, press ? 'Скачать выпуск' : undefined);
   const videos = (item.videos || []).filter(video => library.participantMediaAllowed(video.asset, profile));
   const actions = [
@@ -608,11 +613,11 @@ function libraryItem(section, item, profile, library) {
   <article class="library-page library-article">
     <a class="guide-back" href="${sectionUrl(section)}">${escape(sectionTitle(section))}</a>
     <header class="library-heading">
-      ${meta ? `<p class="note">${escape(meta)}</p>` : ''}
+      ${metadata}
       <h1>${escape(item.title)}</h1>
       ${item.summary ? `<p class="intro">${escape(item.summary)}</p>` : ''}
     </header>
-    ${press ? documents + readingActions : ''}
+    ${actionsAbovePhoto ? documents + readingActions : ''}
     ${item.photo ? figure(item.photo, { eager: true }) : ''}
     ${item.html || item.paragraphs ? `<div class="library-prose prose">${item.html || paragraphs(item.paragraphs)}</div>` : ''}
     ${videos.length ? `<div class="library-videos">
@@ -622,7 +627,7 @@ function libraryItem(section, item, profile, library) {
           aria-label="${escape(item.title + '. ' + video.label)}"></video>`;
       }).join('')}
     </div>` : ''}
-    ${press ? '' : documents + readingActions}
+    ${actionsAbovePhoto ? '' : documents + readingActions}
   </article>`, { profile });
 }
 

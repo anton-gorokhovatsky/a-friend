@@ -1,4 +1,4 @@
-import { cabinetNavigation } from '../navigation.mjs';
+import { cabinetFooter, cabinetNavigation } from '../navigation.mjs';
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,7 +67,7 @@ const html = `<!doctype html>
     <p class="member-status" role="status" tabindex="-1" hidden></p>
     <div id="member-view" hidden></div>
   </main>
-  <footer class="footer wrap"><a href="https://anton-gorokhovatsky.github.io/a-house/">Сайт A–House</a></footer>
+  ${cabinetFooter}
 </body>
 </html>
 `;

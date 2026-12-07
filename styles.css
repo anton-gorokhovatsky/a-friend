@@ -720,7 +720,7 @@ figcaption { margin-top: .55rem; }
 }
 
 .news-modes {
-  margin-block: var(--page-entry);
+  margin-block: var(--space-cluster) var(--page-entry);
   border-block-end: 1px solid var(--rule);
 }
 
@@ -763,6 +763,7 @@ figcaption { margin-top: .55rem; }
 .news-copy {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--space-tight);
   min-inline-size: 0;
 }
@@ -798,7 +799,16 @@ figcaption { margin-top: .55rem; }
 .news-lead h2 { font-size: var(--type-section); line-height: var(--leading-section); }
 .news-dek { max-inline-size: 52ch; margin-block-start: var(--space-tight); }
 
+.news-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-cluster);
+}
+
 .news-picks { border-block-start: 1px solid var(--rule); padding-block-start: var(--space-row); }
+.news-picks h2, .news-more-heading h2 {
+  font: normal var(--type-lead)/var(--leading-label) var(--label);
+}
 .news-picks h2 { margin-block-end: var(--space-cluster); }
 
 .news-pick-list, .news-day-items {
@@ -1070,6 +1080,17 @@ figcaption { margin-top: .55rem; }
   color: var(--quiet);
   font-family: var(--label);
 }
+
+.footer .external-link-ending { white-space: nowrap; }
+.footer .external-link-mark {
+  display: inline-block;
+  inline-size: .75em;
+  block-size: .75em;
+  margin-inline-start: .23em;
+  vertical-align: .04em;
+}
+
+.footer .external-link-mark path { stroke-width: 1.2px; }
 
 @media (min-width: 42rem) {
   .in-issue .contents, .materials, .guide-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
