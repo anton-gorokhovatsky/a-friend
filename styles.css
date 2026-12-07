@@ -565,7 +565,14 @@ figcaption { margin-top: .55rem; }
 
 .benefits-heading h1 { font-size: var(--type-title); }
 .benefits-partners { margin-block-start: var(--space-row); }
-.benefits-partners h2 { font-size: var(--type-section); }
+.benefits-partners > h2,
+.benefits-services > h2,
+.offer-terms > h2 {
+  font: normal var(--type-body)/var(--leading-label) var(--label);
+}
+
+.benefits-partners > h2,
+.benefits-services > h2 { color: var(--quiet); }
 
 .benefits-list {
   display: grid;
@@ -574,9 +581,15 @@ figcaption { margin-top: .55rem; }
   margin-block-start: var(--space-cluster);
 }
 
+.benefit-card .publication-title,
+.benefits-services .publication-title {
+  font: normal var(--type-lead)/var(--leading-story) var(--reading);
+}
+
 .benefits-summary {
   max-inline-size: 42ch;
   margin-block-start: var(--space-tight);
+  color: var(--quiet);
 }
 
 .benefit-media {
@@ -615,6 +628,7 @@ figcaption { margin-top: .55rem; }
 
 @media (hover: hover) and (pointer: fine) {
   .benefit-card:hover .benefit-image-hover { opacity: 1; }
+  .benefit-card:has(.benefit-media):not(:hover, :focus-visible, :active) .publication-title { text-decoration-line: none; }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -670,10 +684,11 @@ figcaption { margin-top: .55rem; }
 
 .offer-terms {
   max-inline-size: 48ch;
-  margin-block-start: var(--group);
+  margin-block-start: var(--space-row);
 }
 
 .offer-terms > * + * { margin-block-start: var(--space-cluster); }
+.offer-terms > h2 + * { margin-block-start: var(--space-tight); }
 .offer-presentation .note { margin-block-start: var(--space-tight); color: var(--ink); }
 
 .offer-actions {

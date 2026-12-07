@@ -470,7 +470,7 @@ function librarySection(section, profile, library) {
       <h2 id="benefits-partners">Предложения партнёров</h2>
       ${partnerOffers(section, items)}
     </section>
-    <section class="library-related" aria-labelledby="house-services">
+    <section class="library-related benefits-services" aria-labelledby="house-services">
       <h2 id="house-services">В Доме A–House</h2>
       <a class="publication-card" href="${roomPath}" aria-labelledby="room-service-title" aria-describedby="room-service-summary">
         <h3 class="publication-title" id="room-service-title">Переговорная Mantera</h3>
