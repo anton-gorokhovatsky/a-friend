@@ -3,8 +3,16 @@ const server = new URL(document.querySelector('meta[name="af-api-origin"]').cont
 const content = document.querySelector('#member-view');
 const login = document.querySelector('.member-login');
 const signIn = login.querySelector('form');
+const loginError = document.createElement('p');
+loginError.id = 'member-login-error';
+loginError.className = 'access-error';
+loginError.tabIndex = -1;
+loginError.hidden = true;
+signIn.querySelector('button').before(loginError);
 const status = document.querySelector('.member-status');
-const nav = document.querySelector('.member-nav');
+const masthead = document.querySelector('.member-masthead');
+const nav = masthead.querySelector('.member-nav');
+const navLinks = Array.from(nav.querySelectorAll('a'));
 const signOut = document.querySelector('.member-signout');
 
 const accountRoot = '/account/';
@@ -18,6 +26,7 @@ const globalAttributes = new Set('class id lang role tabindex title'.split(' '))
 const assetPattern = /^\/(?:account\/media\/|media\/|article-media\/)(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.[a-z0-9]+$/i;
 
 let session = '';
+let navigationRequest;
 let currentRender;
 let observer;
 const assetUrls = new Set();
@@ -54,7 +63,7 @@ function accountRoute(value) {
   }
   const query = parameters.toString();
   const benefitAnchor = url.pathname === '/account/benefits/' &&
-    ['#membership-plans-title', '#membership-current'].includes(url.hash);
+    ['#membership-plans-title', '#membership-current', '#benefits-partners'].includes(url.hash);
   return url.pathname + (query ? '?' + query : '') + (benefitAnchor || url.hash === '#request-status' ? url.hash : '');
 }
 
@@ -84,15 +93,35 @@ function request(path, { method = 'GET', body, signal, sessionToken = session } 
   });
 }
 
+function clearLoginError() {
+  loginError.textContent = '';
+  loginError.hidden = true;
+  signIn.elements.password.removeAttribute('aria-describedby');
+}
+
+function reportLoginError(message, checkCredentials = false) {
+  announce('');
+  loginError.textContent = message;
+  loginError.hidden = false;
+  if (checkCredentials) {
+    const password = signIn.elements.password;
+    password.setAttribute('aria-describedby', loginError.id);
+    password.focus();
+  } else loginError.focus();
+}
+
 function stopRender() {
   currentRender?.abort();
+  currentRender = undefined;
   observer?.disconnect();
   for (const url of assetUrls) URL.revokeObjectURL(url);
   assetUrls.clear();
 }
 
 function showLogin(message = '', { keepSession = false } = {}) {
+  navigationRequest?.abort();
   stopRender();
+  clearLoginError();
   if (!keepSession) setSession('');
   content.replaceChildren();
   content.hidden = true;
@@ -100,8 +129,8 @@ function showLogin(message = '', { keepSession = false } = {}) {
   signOut.hidden = true;
   login.hidden = false;
   document.title = 'Вход в A–Friend';
-  announce(message, true);
-  if (!message) login.querySelector('h1').focus();
+  announce(message);
+  login.querySelector('h1').focus();
 }
 
 function linkToAccount(element, route) {
@@ -116,7 +145,12 @@ function protectLink(element, href) {
     button.className = 'member-file';
     button.dataset.file = href;
     button.textContent = element.textContent;
-    return button;
+    const message = document.createElement('span');
+    message.className = 'member-file-status';
+    message.setAttribute('role', 'status');
+    const fragment = document.createDocumentFragment();
+    fragment.append(button, message);
+    return fragment;
   }
   const route = accountRoute(href);
   if (route) {
@@ -176,11 +210,32 @@ function copyNode(source) {
     const node = copyNode(child);
     if (node) element.append(node);
   }
+  if (element.classList.contains('guide-cover')) {
+    const image = element.querySelector('img[width][height]');
+    if (image) {
+      const width = Number(image.getAttribute('width'));
+      const height = Number(image.getAttribute('height'));
+      element.style.setProperty('--cover-width', width + 'px');
+      element.style.setProperty('--cover-ratio', String(width / height));
+    }
+  }
   return tag === 'a' ? protectLink(element, source.getAttribute('href')) : element;
 }
 
-function linksTo(route) {
-  return Array.from(content.querySelectorAll('a[data-route]')).filter(link => link.dataset.route === route);
+function linksTo(route, region) {
+  const within = region === 'masthead' ? masthead : content;
+  return Array.from(within.querySelectorAll('a[data-route]')).filter(link => link.dataset.route === route);
+}
+
+function updateNavigation(path, section) {
+  const current = navLinks.find(link => link.dataset.route === section) ||
+    navLinks.find(link => link.dataset.route === path ||
+      (link.dataset.route !== accountRoot && path.startsWith(link.dataset.route)));
+  for (const link of navLinks) {
+    if (link === current) link.setAttribute('aria-current', link.dataset.route === path ? 'page' : 'location');
+    else link.removeAttribute('aria-current');
+  }
+  nav.hidden = false;
 }
 
 function showCabinet(html, route, previous) {
@@ -196,26 +251,23 @@ function showCabinet(html, route, previous) {
   const heading = fragment.querySelector('h1');
   if (!heading) throw new Error('Cabinet heading missing');
   const path = new URL(route, entry).pathname;
+  const section = template.content.querySelector('.account-masthead nav a[aria-current]')?.getAttribute('href');
+  stopRender();
+  currentRender = new AbortController();
   content.parentElement.dataset.view = path === accountRoot ? 'home' : path.split('/')[2];
   content.replaceChildren(fragment);
   login.hidden = true;
   content.hidden = false;
-  nav.hidden = false;
+  updateNavigation(path, section);
   signOut.hidden = false;
-  for (const link of nav.querySelectorAll('a')) {
-    const destination = link.dataset.route;
-    const current = destination === accountRoot ? path === accountRoot : path.startsWith(destination);
-    if (current) link.setAttribute('aria-current', 'true');
-    else link.removeAttribute('aria-current');
-  }
   const pageTitle = template.content.querySelector('title')?.textContent;
-  document.title = path === accountRoot && pageTitle ? pageTitle : heading.textContent + ' — A–Friend';
+  document.title = pageTitle || heading.textContent + ' — A–Friend';
   announce('');
   loadImages(content, currentRender.signal);
-  const returningTo = previous?.via && linksTo(previous.via)[previous.index];
+  const returningTo = previous?.via && linksTo(previous.via, previous.region)[previous.index];
   const fragmentId = new URL(route, entry).hash.slice(1);
   const destination = fragmentId && content.querySelector('#' + fragmentId);
-  const target = content.querySelector('[aria-invalid="true"]') || destination || returningTo || heading;
+  const target = content.querySelector('[aria-invalid="true"]') || returningTo || destination || heading;
   if (!target.matches('input, textarea, button, a[href]')) target.tabIndex = -1;
   target.focus({ preventScroll: true });
   if (target === returningTo) window.scrollTo(0, previous.scrollY);
@@ -248,93 +300,120 @@ function loadImages(root, signal) {
   for (const element of root.querySelectorAll('[data-member-asset]')) observer.observe(element);
 }
 
-function shellError(message, route) {
+function shellError(message, route, retryLabel) {
+  stopRender();
   const panel = document.createElement('section');
   panel.className = 'library-page';
+  const header = document.createElement('header');
+  header.className = 'library-heading';
   const heading = document.createElement('h1');
   heading.textContent = message;
   heading.tabIndex = -1;
-  const link = document.createElement('a');
-  link.textContent = 'К материалам';
-  linkToAccount(link, accountRoot);
-  panel.append(heading, link);
+  header.append(heading);
+  const actions = document.createElement('ul');
+  actions.className = 'issue-end library-actions';
+  actions.setAttribute('role', 'list');
+  const links = retryLabel ? [[route, retryLabel], [accountRoot, 'На главную']] : [[accountRoot, 'На главную']];
+  for (const [destination, label] of links) {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.textContent = label;
+    linkToAccount(link, destination);
+    item.append(link);
+    actions.append(item);
+  }
+  panel.append(header, actions);
   content.replaceChildren(panel);
   content.hidden = false;
   login.hidden = true;
   content.parentElement.dataset.view = '';
   document.title = message + ' — A–Friend';
   announce('');
-  heading.focus();
-  if (route !== accountRoot) nav.hidden = false;
+  updateNavigation(new URL(route, entry).pathname);
   signOut.hidden = false;
+  heading.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 
-async function navigate(route, { push = false, previous, trigger } = {}) {
+async function navigate(route, { push = false, previous, trigger, savedDraft = false } = {}) {
   if (!session) return;
-  if (push && location.href !== place(route)) {
-    const index = trigger ? linksTo(route).indexOf(trigger) : -1;
-    const returnPoint = index < 0 ? null : { scrollY: window.scrollY, via: route, index };
-    history.replaceState(returnPoint, '');
-    history.pushState(null, '', place(route));
-  }
-  stopRender();
+  const remember = push && location.href !== place(route);
+  const region = trigger && masthead.contains(trigger) ? 'masthead' : 'content';
+  const index = remember && trigger ? linksTo(route, region).indexOf(trigger) : -1;
+  const returnPoint = index < 0 ? null : { scrollY: window.scrollY, via: route, index, region };
+  navigationRequest?.abort();
   const controller = new AbortController();
-  currentRender = controller;
+  navigationRequest = controller;
   content.setAttribute('aria-busy', 'true');
   try {
     const response = await request(route, { signal: controller.signal });
     if (controller.signal.aborted) return;
-    if (response.status === 401) return showLogin('Войдите снова, чтобы открыть материалы.');
-    if (response.status === 404) return shellError('Страница не найдена', route);
-    if (!response.ok && response.status !== 403) throw new Error('Request failed');
-    const html = await response.text();
-    if (!controller.signal.aborted) showCabinet(html, route, previous);
+    if (response.status === 401) {
+      showLogin('Войдите снова, чтобы открыть кабинет.');
+    } else if (response.status === 404 && !savedDraft) {
+      shellError('Страница не найдена', route);
+    } else {
+      if (!response.ok && response.status !== 403) throw new Error('Request failed');
+      const html = await response.text();
+      if (controller.signal.aborted) return;
+      showCabinet(html, route, previous);
+    }
+    if (remember) {
+      history.replaceState(returnPoint, '');
+      history.pushState(null, '', place(route));
+    }
   } catch {
     if (controller.signal.aborted) return;
-    if (content.hidden) {
-      showLogin('Кабинет временно недоступен. Обновите страницу, чтобы повторить попытку.', { keepSession: true });
-    } else {
-      announce('Страница временно недоступна. Попробуйте открыть её снова.', true);
-    }
+    if (savedDraft) shellError('Черновик сохранён', route, 'Открыть черновик');
+    else if (!push) shellError('Страница временно недоступна', route, 'Повторить загрузку');
+    else announce('Страница временно недоступна. Попробуйте открыть её снова.');
   } finally {
-    if (currentRender === controller) content.removeAttribute('aria-busy');
+    if (navigationRequest === controller) {
+      navigationRequest = undefined;
+      content.removeAttribute('aria-busy');
+    }
   }
 }
 
 async function openFile(button) {
+  if (button.getAttribute('aria-disabled') === 'true') return;
   const controller = currentRender;
-  button.disabled = true;
-  const previous = button.textContent;
-  button.textContent = 'Загрузка…';
+  const message = button.nextElementSibling;
+  button.setAttribute('aria-disabled', 'true');
+  message.textContent = 'Загружаем файл…';
   try {
     const url = await fetchFile(button.dataset.file, controller.signal);
     if (!button.isConnected) return;
     const link = document.createElement('a');
+    link.className = 'member-file';
     link.href = url;
-    link.textContent = previous;
+    link.textContent = button.textContent;
     link.download = button.dataset.file.split('/').at(-1);
+    const keepFocus = document.activeElement === button;
     button.replaceWith(link);
-    link.focus({ preventScroll: true });
+    message.textContent = '';
+    if (keepFocus) link.focus({ preventScroll: true });
     link.click();
   } catch {
     if (!controller.signal.aborted) {
-      button.disabled = false;
-      button.textContent = previous;
-      announce('Файл недоступен. Попробуйте загрузить его ещё раз.', true);
+      button.removeAttribute('aria-disabled');
+      message.textContent = 'Файл не загрузился. Повторите попытку.';
     }
   }
 }
 
+signIn.addEventListener('input', clearLoginError);
 signIn.addEventListener('submit', async event => {
   event.preventDefault();
   const submit = signIn.querySelector('button');
   submit.disabled = true;
+  clearLoginError();
   announce('Выполняется вход…');
   const fields = new URLSearchParams(new FormData(signIn));
   try {
     const response = await request('/session/', { method: 'POST', body: fields });
-    if (response.status === 401) return announce('Проверьте логин и пароль.', true);
-    if (response.status === 429) return announce('Слишком много попыток. Попробуйте через минуту.', true);
+    if (response.status === 401) return reportLoginError('Проверьте логин и пароль.', true);
+    if (response.status === 429) return reportLoginError('Слишком много попыток. Попробуйте через минуту.');
     if (!response.ok) throw new Error('Sign-in failed');
     const body = await response.json();
     if (typeof body.session !== 'string' || !sessionPattern.test(body.session)) throw new Error('Invalid session');
@@ -342,7 +421,7 @@ signIn.addEventListener('submit', async event => {
     signIn.reset();
     await navigate(requestedRoute());
   } catch {
-    announce('Вход временно недоступен. Попробуйте ещё раз.', true);
+    reportLoginError('Вход временно недоступен. Попробуйте ещё раз.');
   } finally {
     signIn.elements.password.value = '';
     submit.disabled = false;
@@ -387,14 +466,17 @@ content.addEventListener('submit', async event => {
     if (response.status === 401) return showLogin('Войдите снова, чтобы сохранить запрос.');
     if (response.status === 422) {
       const html = await response.text();
-      if (!controller.signal.aborted) showCabinet(html, form.dataset.form);
+      if (!controller.signal.aborted && !navigationRequest) showCabinet(html, form.dataset.form);
       return;
     }
     if (!response.ok) throw new Error('Request failed');
     const result = await response.json();
     const route = accountRoute(result.location);
     if (!route?.startsWith('/account/room/?')) throw new Error('Invalid draft destination');
-    if (!controller.signal.aborted) await navigate(route, { push: true });
+    if (!controller.signal.aborted && !navigationRequest) {
+      history.pushState(null, '', place(route));
+      await navigate(route, { savedDraft: true });
+    }
   } catch {
     if (!controller.signal.aborted) announce('Черновик не сохранился. Попробуйте ещё раз.', true);
   } finally {

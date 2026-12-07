@@ -18,7 +18,8 @@ function picture(photo, { eager = false, thumbnail = false } = {}) {
 
 function figure(photo, options) {
   const caption = photo.caption || photo.credit;
-  return `<figure>${picture(photo, options)}${caption ? `<figcaption>${escape(caption)}</figcaption>` : ''}</figure>`;
+  const image = picture(photo, options);
+  return `<figure>${options?.guideCover ? `<span class="guide-cover">${image}</span>` : image}${caption ? `<figcaption>${escape(caption)}</figcaption>` : ''}</figure>`;
 }
 
 const accountNavigation = [
@@ -85,7 +86,7 @@ function readGuide(item, profile, library) {
           <h2>${escape(place.title)}</h2>
           <p>${escape(place.text)}</p>
         </section>`).join('\n')}
-      <p class="issue-end"><a href="${escape(guide.source)}">Полный путеводитель в A–News</a></p>
+      <p class="issue-end"><a href="${escape(guide.source)}">Читать статью на сайте A–News</a></p>
     </section>
   </div>`, { profile });
 }
@@ -117,19 +118,33 @@ export function accessDenied(profile) {
   <header class="simple-header account-message">
     <h1>Доступ к материалу</h1>
     <p class="intro">Этот материал недоступен с подпиской ${escape(profile.subscription)}.</p>
-    <a class="action" href="/account/">К материалам</a>
+    <a class="action" href="/account/">На главную</a>
   </header>`, { profile });
 }
 
 const sectionUrl = section => '/account/' + section.id + '/';
 const itemUrl = (section, item) => item.href || (item.id ? sectionUrl(section) + item.id + '/' : '');
+const calendarPath = '/account/calendar/';
+const calendarTitle = cabinetNavigation.find(([url]) => url === calendarPath)[1];
+const sectionTitle = section => section.id === 'calendar' ? calendarTitle : section.title;
 const fullDate = new Intl.DateTimeFormat('ru', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
 });
+const monthDate = new Intl.DateTimeFormat('ru', {
+  month: 'long', year: 'numeric', timeZone: 'UTC'
+});
+
+function catalogDate(value) {
+  if (!/^\d{4}-\d{2}(?:-\d{2})?$/.test(value || '')) return '';
+  const monthOnly = value.length === 7;
+  const isoDay = monthOnly ? value + '-01' : value;
+  const date = new Date(isoDay + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDay) return '';
+  return (monthOnly ? monthDate : fullDate).format(date);
+}
 
 function itemMetadata(item) {
-  return [item.date && fullDate.format(new Date(item.date + 'T00:00:00Z')), item.meta]
-    .filter(Boolean).join(' · ');
+  return [catalogDate(item.date), item.meta].filter(Boolean).join(' · ');
 }
 
 function libraryList(section, profile, titleTag = 'h2') {
@@ -153,16 +168,6 @@ function libraryList(section, profile, titleTag = 'h2') {
       </li>`;
     }).join('')}
   </ul>`;
-}
-
-function calendarNav(favorites) {
-  const views = [
-    { href: '/account/calendar/', title: 'Афиша', current: !favorites },
-    { href: '/account/calendar/favorites/', title: 'Избранное', current: favorites }
-  ];
-  return `<nav class="calendar-views" aria-label="Афиша A–Friend"><ul role="list">
-    ${views.map(view => `<li><a href="${view.href}"${view.current ? ' aria-current="page"' : ''}>${view.title}</a></li>`).join('')}
-  </ul></nav>`;
 }
 
 function membershipComparison() {
@@ -227,13 +232,22 @@ function membershipPlans() {
 
 function librarySection(section, profile) {
   const compareMembership = section.id === 'benefits' && profile.group === 'friend';
-  return page(section.title, sectionUrl(section), `
+  const items = entriesFor(section, profile);
+  const title = sectionTitle(section);
+  let intro = section.description;
+  if (section.id === 'calendar' && items.length &&
+      items.every(item => item.summary === 'Запись через афишу недоступна.')) {
+    intro = 'В афише пока нет событий с открытой записью.';
+  }
+  if (section.id === 'library' && items.length && items.every(item => !itemUrl(section, item))) {
+    intro = 'В веб-кабинете пока доступны только названия изданий.';
+  }
+  return page(title, sectionUrl(section), `
   <div class="library-page">
     <header class="library-heading">
-      <h1>${escape(section.title)}</h1>
-      ${section.description && !compareMembership ? `<p class="intro">${escape(section.description)}</p>` : ''}
+      <h1>${escape(title)}</h1>
+      ${intro && !compareMembership ? `<p class="intro">${escape(intro)}</p>` : ''}
     </header>
-    ${section.id === 'calendar' ? calendarNav(false) : ''}
     ${compareMembership ? `
       ${membershipComparison()}
       <section class="benefits-partners" aria-labelledby="benefits-partners">
@@ -244,7 +258,7 @@ function librarySection(section, profile) {
       <section class="library-related" aria-labelledby="house-services">
         <h2 id="house-services">В Доме A–House</h2>
         <a href="${roomPath}">Переговорная Mantera</a>
-        <p>Запросить дату встречи.</p>
+        <p>Подготовить черновик запроса на встречу.</p>
       </section>` : ''}
     ${compareMembership ? membershipPlans() : ''}
   </div>`, { profile });
@@ -326,24 +340,29 @@ function libraryItem(section, item, profile, library) {
   const documents = documentLinks(item, profile, library);
   const guide = section.id === 'guides';
   const videos = (item.videos || []).filter(video => library.participantMediaAllowed(video.asset, profile));
+  const actions = [
+    item.membershipConfirmation && { href: '/account/membership/', label: 'Показать подписку' },
+    item.source && { href: item.source, label: item.sourceLabel || 'Публикация на сайте A–News' }
+  ].filter(Boolean);
   return page(item.title, sectionUrl(section), `
   <article class="library-page library-article${guide ? ' guide-original' : ''}">
-    <a class="guide-back" href="${sectionUrl(section)}">${escape(section.title)}</a>
+    <a class="guide-back" href="${sectionUrl(section)}">${escape(sectionTitle(section))}</a>
     <header class="library-heading">
       ${meta ? `<p class="note">${escape(meta)}</p>` : ''}
       <h1>${escape(item.title)}</h1>
       ${item.summary ? `<p class="intro">${escape(item.summary)}</p>` : ''}
       ${guide ? documents : ''}
     </header>
-    ${item.photo ? figure(item.photo, { eager: true }) : ''}
+    ${item.photo ? figure(item.photo, { eager: true, guideCover: guide }) : ''}
     ${item.html || item.paragraphs ? `<div class="library-prose prose">${item.html || paragraphs(item.paragraphs)}</div>` : ''}
     ${videos.length ? `<div class="library-videos">
       ${videos.map(video => `<video controls playsinline preload="metadata" src="/account/media/${escape(video.asset)}"
         aria-label="${escape(item.title + '. ' + video.label)}"></video>`).join('')}
     </div>` : ''}
     ${guide ? '' : documents}
-    ${item.membershipConfirmation ? '<p class="issue-end"><a href="/account/membership/">Показать подписку</a></p>' : ''}
-    ${item.source ? `<p class="issue-end"><a href="${escape(item.source)}">${escape(item.sourceLabel || 'Материал в A–News')}</a></p>` : ''}
+    ${actions.length ? `<ul class="issue-end library-actions" role="list">
+      ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
+    </ul>` : ''}
   </article>`, { profile });
 }
 
@@ -372,8 +391,9 @@ function accountHome(profile, { librarySections, openingArticleId }) {
     const section = sections.get(id);
     const href = sectionUrl(section);
     const title = cabinetNavigation.find(([path]) => path === href)[1];
+    const destination = id === 'benefits' && profile.group === 'friend' ? href + '#benefits-partners' : href;
     return `<li>
-      <a class="home-tile" href="${href}">
+      <a class="home-tile" href="${destination}">
         <span class="home-tile-media">${photos[id] ? picture(photos[id], { thumbnail: true }) : ''}</span>
         <span class="home-tile-title">${escape(title)}</span>
         <span class="home-tile-note">${escape(notes[id])}</span>
@@ -442,7 +462,7 @@ function accountSearch(profile, params, { librarySections }) {
     ${query && !matches.length ? '<p class="library-empty">По этому запросу ничего не нашлось.</p>' : ''}
     ${matches.length ? `<ul class="library-entries" aria-label="Результаты поиска" role="list">
       ${matches.map(({ item, section }) => `<li><div>
-        <p class="note">${escape(section.title)}</p>
+        <p class="note">${escape(sectionTitle(section))}</p>
         <h2><a href="${escape(itemUrl(section, item))}">${escape(item.title)}</a></h2>
       </div></li>`).join('')}
     </ul>` : ''}
@@ -474,11 +494,13 @@ function membershipConfirmation(profile) {
 }
 
 function calendarFavorites(profile) {
-  return page('Избранное', '/account/calendar/', `
+  return page('Избранное', calendarPath, `
   <div class="library-page">
-    <header class="library-heading"><h1>A–Calendar</h1></header>
-    ${calendarNav(true)}
-    <p class="library-empty">В избранном пока ничего нет.</p>
+    <a class="guide-back" href="${calendarPath}">${escape(calendarTitle)}</a>
+    <header class="library-heading">
+      <h1>Избранное</h1>
+      <p class="intro">Сохранение событий в веб-афише пока недоступно.</p>
+    </header>
   </div>`, { profile });
 }
 

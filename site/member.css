@@ -87,16 +87,22 @@
   overflow-wrap: anywhere;
 }
 
-.member-site .member-file:disabled {
+.member-site .member-file[aria-disabled="true"] {
   color: var(--quiet);
   cursor: wait;
+}
+
+.member-site .member-file-status:not(:empty) {
+  display: block;
+  color: var(--quiet);
+  font-size: var(--type-caption);
 }
 
 .member-site .member-content {
   padding-block-start: var(--member-entry-space);
 }
 
-.member-site .member-content :is(.account-heading, .library-page) {
+.member-site .member-content :is(.account-heading, .library-page, .guide-detail) {
   margin-block-start: 0;
 }
 
@@ -145,42 +151,6 @@
   color: var(--error);
 }
 
-.member-site .account-feature {
-  gap: .8rem clamp(1.35rem, 4vw, 3.5rem);
-  margin-block-start: var(--member-entry-space);
-}
-
-.member-site .account-feature h2 {
-  max-inline-size: 32ch;
-  margin-block-start: 0;
-  font-size: var(--member-section-title);
-  line-height: 1.1;
-}
-
-.member-site .account-feature h2 a {
-  overflow-wrap: break-word;
-  text-wrap: balance;
-}
-
-.member-site .account-feature p {
-  max-inline-size: 42ch;
-  margin-block-start: .45rem;
-}
-
-.member-site :is(.account-latest, .account-sections) {
-  margin-block-start: clamp(1.65rem, 4vw, 3rem);
-}
-
-.member-site :is(.account-latest, .account-sections, .library-related, .membership-comparison, .benefits-partners, .membership-plans) h2 {
-  margin-block-end: .5rem;
-  font-size: var(--member-section-title);
-  line-height: 1.1;
-}
-
-.member-site .account-latest li > a {
-  font-size: var(--member-entry-title);
-}
-
 .member-site .guide-back {
   margin-block-end: .15rem;
 }
@@ -207,6 +177,22 @@
 .member-site .library-entries > li {
   border-block-start: 0;
   padding-block: 0;
+}
+
+.member-site [data-view="news"] .library-page > .library-entries {
+  row-gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.member-site .guide-original .guide-cover {
+  inline-size: min(100%, var(--cover-width, 100%), calc(37rem * var(--cover-ratio, 2)));
+  aspect-ratio: var(--cover-ratio, auto);
+  background: var(--panel);
+}
+
+.member-site .guide-original .guide-cover img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-position: left top;
 }
 
 .member-site .library-entries :is(h2, h3) {
