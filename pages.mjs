@@ -8,6 +8,15 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({
 })[char]);
 const paragraphs = texts => texts.map(text => `<p>${escape(text)}</p>`).join('\n');
 
+const subscriptionPath = '/account/membership/';
+const clubUrl = 'https://ahouseproject.com/club';
+const festivalCardsUrl = 'https://web.archive.org/web/20260609233857id_/https://aindexproject.com/festival/#loyalty';
+const appPresentationUrl = 'https://s3.regru.cloud/aindex-media/uploads/2026/05/a-house-app.pdf';
+
+function subscriptionSource(href, label) {
+  return `<a class="subscription-source subscription-source-external" href="${escape(href)}"><span class="subscription-source-label">${escape(label)}</span><span class="subscription-source-arrow" aria-hidden="true">↗</span></a>`;
+}
+
 function picture(photo, { eager = false, thumbnail = false } = {}) {
   const src = photo.src || '/media/' + photo.file;
   return `<img src="${escape(src)}" width="${photo.width}" height="${photo.height}"
@@ -340,38 +349,6 @@ function pressList(section, items, profile, library) {
     </section>` : ''}`;
 }
 
-function membershipComparison() {
-  return `
-  <div class="membership-comparison">
-    <section aria-labelledby="membership-current">
-      <h3 id="membership-current">
-        <span class="membership-tier-label">Уже в подписке</span>
-        A–Friend
-      </h3>
-      <ul role="list">
-        <li>Путеводители A–Guide, новости A–News и издания A–Press</li>
-        <li>Кураторские подборки, эфиры и записи</li>
-        <li>Афиша, приглашения на выставки и привилегии партнёров</li>
-      </ul>
-    </section>
-    <section aria-labelledby="membership-next">
-      <h3 id="membership-next">
-        <span class="membership-tier-label">Добавится с членством</span>
-        A–Member
-      </h3>
-      <ul role="list">
-        <li>Клубный доступ в Дом A–House</li>
-        <li>Закрытые встречи, лекции, выставки и события резидентов</li>
-        <li>Возможность проводить встречи в Доме и приглашать гостей</li>
-      </ul>
-      <div class="membership-upgrade">
-        <p class="note">В A–Member входят приложение и издания.</p>
-        <a class="action" href="https://ahouseproject.com/member">Открыть анкету A–Member</a>
-      </div>
-    </section>
-  </div>`;
-}
-
 function membershipPlans() {
   return `
   <section class="membership-plans" aria-labelledby="membership-plans-status membership-plans-title"
@@ -446,7 +423,7 @@ function librarySection(section, profile, library) {
   const benefits = section.id === 'benefits';
   const calendar = section.id === 'calendar';
   const catalogHeading = calendar || section.id === 'guides' ? ' catalog-heading' : '';
-  const compareMembership = benefits && profile.group === 'friend';
+  const showMembershipPlans = benefits && profile.group === 'friend';
   const items = entriesFor(section, profile);
   const title = sectionTitle(section);
   let intro = benefits ? '' : section.description;
@@ -479,11 +456,11 @@ function librarySection(section, profile, library) {
         <p class="benefits-summary" id="room-service-summary">Подготовить черновик запроса на встречу.</p>
       </a>
     </section>
-    ${compareMembership ? `<section class="membership-levels" aria-labelledby="membership-levels-title">
-      <h2 id="membership-levels-title">Подписка и членство</h2>
-      ${membershipComparison()}
-    </section>
-    ${membershipPlans()}` : ''}`;
+    <div class="benefits-program-links" id="membership-current">
+      <a class="subscription-source" href="${subscriptionPath}">A–Friend и A–Friend+</a>
+      ${subscriptionSource(clubUrl, 'Клуб A–House')}
+    </div>
+    ${showMembershipPlans ? membershipPlans() : ''}`;
   } else {
     listing = libraryList(section, profile);
   }
@@ -708,10 +685,10 @@ function accountHome(profile, { librarySections, openingArticleId }) {
           </a>
         </li>
         <li>
-          <a class="home-update" href="/account/benefits/#membership-current"
+          <a class="home-update" href="${subscriptionPath}"
             aria-labelledby="home-comparison" aria-describedby="home-comparison-description">
-            <h3 id="home-comparison">Сравнение A–Friend и A–Member</h3>
-            <p id="home-comparison-description">Что уже входит в подписку и что даёт членство в клубе.</p>
+            <h3 id="home-comparison">A–Friend и A–Friend+</h3>
+            <p id="home-comparison-description">Что входит в подписку и что давала карта Plus.</p>
           </a>
         </li>
       </ul>
@@ -770,14 +747,38 @@ function accountProfile(profile) {
   </div>`, { profile });
 }
 
-function membershipConfirmation(profile) {
-  return page('Статус подписки', '/account/benefits/', `
-  <div class="library-page membership-page">
-    <a class="guide-back" href="/account/benefits/">Привилегии</a>
-    <header class="library-heading">
-      <h1>Статус подписки</h1>
-      <p class="intro">${escape(profile.subscription)}</p>
+function subscriptionComparison(profile, library) {
+  const news = library.librarySections.find(section => section.id === 'news');
+  const housePhoto = news && entriesFor(news, profile).find(item => item.id === 'dom-a-house')?.photo;
+  const houseCaption = housePhoto && [housePhoto.alt, housePhoto.credit].filter(Boolean).join(' · ');
+  const title = 'A–Friend и A–Friend+';
+  return page(title, '/account/benefits/', `
+  <div class="library-page subscription-page">
+    <header class="library-heading subscription-heading">
+      <p class="note">Ваш доступ — ${escape(profile.subscription)}</p>
+      <h1>${escape(title)}</h1>
+      <p class="intro">В обе карты A–Fest 2026 входил доступ к приложению A–House.</p>
     </header>
+    <div class="subscription-comparison">
+      <section class="subscription-offer" aria-labelledby="subscription-plus-title">
+        <p class="note">Фестивальная карта 2026 года</p>
+        <h2 id="subscription-plus-title">Что добавлял Plus</h2>
+        <p class="subscription-key">Возможность бронировать пространства Дома A–House.</p>
+        <ul class="subscription-perks" role="list">
+          <li>Экскурсия с куратором или участником выставки A–Fest и печатный каталог.</li>
+          <li>Приглашение на летний предпоказ нового Дома.</li>
+        </ul>
+        <p class="subscription-availability">Действующие условия A–Friend+ пока не опубликованы на сайте A–House.</p>
+        ${subscriptionSource(festivalCardsUrl, 'Условия карты на A–Fest 2026')}
+      </section>
+      <section class="subscription-offer" aria-labelledby="subscription-base-title">
+        <p class="note">Подписка на приложение</p>
+        <h2 id="subscription-base-title">Что входит в A–Friend</h2>
+        <p>Путеводители, новости и издания. Кураторские подборки, эфиры, афиша, приглашения на выставки и привилегии партнёров.</p>
+        ${subscriptionSource(appPresentationUrl, 'Презентация приложения (PDF)')}
+      </section>
+      ${housePhoto ? `<div class="subscription-house">${figure({ ...housePhoto, caption: houseCaption })}</div>` : ''}
+    </div>
   </div>`, { profile });
 }
 
@@ -800,7 +801,7 @@ export function createPages(library) {
     ['/account/', { render: profile => accountHome(profile, library) }],
     ['/account/search/', { render: (profile, params) => accountSearch(profile, params, library) }],
     ['/account/profile/', { render: accountProfile }],
-    ['/account/membership/', { render: membershipConfirmation }],
+    [subscriptionPath, { render: profile => subscriptionComparison(profile, library) }],
     [roomPath, { render: roomPage }],
     ['/account/calendar/favorites/', { render: calendarFavorites }],
     ...librarySections.filter(section => section !== news)

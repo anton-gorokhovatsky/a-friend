@@ -90,8 +90,9 @@ function accountRoute(value) {
     parameters.set('request', url.searchParams.get('request'));
   }
   const query = parameters.toString();
+  if (url.pathname === '/account/benefits/' && url.hash === '#membership-current') return '/account/membership/';
   const benefitAnchor = url.pathname === '/account/benefits/' &&
-    ['#membership-plans-title', '#membership-current', '#benefits-partners'].includes(url.hash);
+    ['#membership-plans-title', '#benefits-partners'].includes(url.hash);
   const pressAnchor = url.pathname === '/account/press/' && url.hash === '#press-articles-title';
   const keepAnchor = benefitAnchor || pressAnchor || url.hash === '#request-status';
   return url.pathname + (query ? '?' + query : '') + (keepAnchor ? url.hash : '');

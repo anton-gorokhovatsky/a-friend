@@ -86,7 +86,7 @@ const html = `<!doctype html>
 
 await rm(output, { recursive: true, force: true });
 const entries = [
-  'index.html', '404.html', 'about/index.html', 'benefits/index.html', 'guides/index.html',
+  'index.html', '404.html', 'about/index.html', 'benefits/index.html', 'membership/index.html', 'guides/index.html',
   'guides/saint-petersburg/index.html', 'guides/tokyo/index.html', 'guides/suzdal/index.html',
   'calendar/index.html', 'calendar/archaeology-of-the-future/index.html',
   'news/index.html', 'news/design-museum-gent/index.html', 'news/sculpt/index.html'
