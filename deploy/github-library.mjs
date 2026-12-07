@@ -1,4 +1,5 @@
 import { createLibrary } from '../catalog.mjs';
+import { partnerPhotoArchive, partnerPhotoFiles } from '../partner-gallery.mjs';
 
 const cdnHosts = new Set(['release-assets.githubusercontent.com', 'objects.githubusercontent.com', 'github-releases.githubusercontent.com']);
 const fileName = /^(?:catalog\.json|(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.[a-z0-9]+)$/i;
@@ -14,7 +15,7 @@ export function createGitHubLibrary(env) {
   }
   let manifest;
   let library;
-  let archiveUrl;
+  const archiveUrls = new Map();
 
   function accountFetch(id, range) {
     const headers = {
@@ -65,28 +66,29 @@ export function createGitHubLibrary(env) {
   }
 
   async function readRange(file, start, end) {
-    const index = await getManifest();
-    const from = file.offset + start;
-    const to = file.offset + end;
+    const { archive: { id, bytes }, offset } = file;
+    const from = offset + start;
+    const to = offset + end;
     const range = `bytes=${from}-${to}`;
+    const archiveUrl = archiveUrls.get(id);
     let response;
     if (archiveUrl) {
       response = await cdnFetch(archiveUrl, range);
       if ([401, 403, 404].includes(response.status)) {
         await response.body?.cancel();
-        archiveUrl = undefined;
+        archiveUrls.delete(id);
         response = undefined;
       }
     }
     if (!response) {
-      response = await accountFetch(archiveId, range);
+      response = await accountFetch(id, range);
       if (response.status === 302) {
         const address = downloadAddress(response);
         response = await cdnFetch(address, range);
-        if (response.status === 206) archiveUrl = address;
+        if (response.status === 206) archiveUrls.set(id, address);
       }
     }
-    if (response.status !== 206 || response.headers.get('Content-Range') !== `bytes ${from}-${to}/${index.bytes}` ||
+    if (response.status !== 206 || response.headers.get('Content-Range') !== `bytes ${from}-${to}/${bytes}` ||
         Number(response.headers.get('Content-Length')) !== to - from + 1 || !response.body) {
       await response.body?.cancel();
       throw new Error('GitHub did not serve the requested file range');
@@ -95,8 +97,10 @@ export function createGitHubLibrary(env) {
   }
 
   async function find(name) {
-    const { files } = await getManifest();
-    return Object.hasOwn(files, name) ? files[name] : undefined;
+    const photo = partnerPhotoFiles.get(name);
+    if (photo) return { ...photo, archive: partnerPhotoArchive };
+    const { files, bytes } = await getManifest();
+    return Object.hasOwn(files, name) ? { ...files[name], archive: { id: archiveId, bytes } } : undefined;
   }
 
   async function getLibrary() {

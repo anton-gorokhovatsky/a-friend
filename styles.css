@@ -579,7 +579,83 @@ figcaption { margin-top: .55rem; }
   margin-block-start: var(--space-tight);
 }
 
+.benefit-media {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  background: var(--panel);
+}
+
+.benefit-image {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.benefit-image img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center 56%;
+}
+
+.benefit-media-square { aspect-ratio: 1; }
+.benefit-media-square img { object-position: center; }
+.benefit-image-upper img { object-position: center 44%; }
+.benefit-image-lower img { object-position: center 77%; }
+.benefit-image-hover { opacity: 0; }
+.benefit-card:focus-visible .benefit-image-hover { opacity: 1; }
+.benefit-media + .benefit-copy { margin-block-start: var(--space-cluster); }
+
+@media (hover: none) {
+  .benefit-card:not(:focus-visible) .benefit-image-hover { display: none; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .benefit-card:hover .benefit-image-hover { opacity: 1; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .benefit-card:not(:focus-visible) .benefit-image-hover { transition: opacity 180ms ease; }
+  .benefit-card:not(:has(.benefit-image-hover)) .benefit-image img { transition: transform 180ms ease; }
+  .benefit-card:not(:has(.benefit-image-hover)):hover .benefit-image img { transform: scale(1.025); }
+}
+
 .offer-page { max-inline-size: 46rem; }
+.offer-page:has(.offer-gallery) { max-inline-size: none; }
+
+.offer-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--group) var(--column-gap);
+}
+
+.offer-gallery {
+  display: grid;
+  gap: var(--group);
+  align-items: start;
+}
+
+.offer-gallery img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  background: var(--panel);
+}
+
+.offer-gallery figcaption { margin-block-start: var(--space-tight); }
+.offer-gallery a { display: inline-block; min-block-size: 24px; }
+.offer-photo-credit { display: block; }
+
+@media (min-width: 53rem) {
+  .offer-layout:has(.offer-gallery) {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+  }
+  .offer-gallery figure + figure { max-inline-size: 28rem; }
+}
 
 .offer-heading h1 {
   font-size: var(--type-title);

@@ -1,3 +1,5 @@
+import { partnerGalleries } from './partner-gallery.mjs';
+
 const digestArchive = 'Оглавление в архиве AD. Для полного выпуска нужна подписка.';
 const italianDigest = {
   title: 'Architectural Digest Italia, June 2026',
@@ -18,7 +20,8 @@ const sources = {
     ['mastersuit-oma', { fallbackMeta: 'Рестораны' }]
   ]),
   benefits: new Map([
-    ['richter', { source: 'https://richterhotel.com/' }]
+    ['richter', { source: 'https://richterhotel.com/' }],
+    ['joser', { squarePhotoPreview: true }]
   ]),
   library: new Map([
     ['Architectural Digest USA, November 2026', {
@@ -151,6 +154,10 @@ const sources = {
     }]
   ])
 };
+
+for (const [id, photos] of Object.entries(partnerGalleries)) {
+  sources.benefits.set(id, { ...sources.benefits.get(id), photos });
+}
 
 export function withCatalogSources(sections) {
   return sections.map(section => {

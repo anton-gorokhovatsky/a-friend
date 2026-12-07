@@ -423,9 +423,20 @@ function partnerOffers(section, items) {
       const { benefit } = partnerOfferCopy(item);
       const titleId = escape('benefit-' + (item.id || index));
       const summaryId = titleId + '-summary';
-      return `<li><a class="publication-card" href="${escape(itemUrl(section, item))}" aria-labelledby="${titleId}"${benefit ? ` aria-describedby="${summaryId}"` : ''}>
-        <h3 class="publication-title" id="${titleId}">${escape(item.title)}</h3>
-        ${benefit ? `<p class="benefits-summary" id="${summaryId}">${escape(benefit)}</p>` : ''}
+      const photos = item.photos || [];
+      return `<li><a class="benefit-card publication-card" href="${escape(itemUrl(section, item))}" aria-labelledby="${titleId}"${benefit ? ` aria-describedby="${summaryId}"` : ''}>
+        ${photos.length ? `<span class="benefit-media${item.squarePhotoPreview ? ' benefit-media-square' : ''}" aria-hidden="true">
+          ${photos.slice(0, 2).map((photo, index) => {
+            const position = ['upper', 'lower'].includes(photo.focus) ? ' benefit-image-' + photo.focus : '';
+            return `<span class="benefit-image${index ? ' benefit-image-hover' : ''}${position}">
+              ${picture(photo, { thumbnail: true })}
+            </span>`;
+          }).join('')}
+        </span>` : ''}
+        <div class="benefit-copy">
+          <h3 class="publication-title" id="${titleId}">${escape(item.title)}</h3>
+          ${benefit ? `<p class="benefits-summary" id="${summaryId}">${escape(benefit)}</p>` : ''}
+        </div>
       </a></li>`;
     }).join('')}
   </ul>`;
@@ -569,24 +580,38 @@ function partnerOffer(section, item, profile) {
     item.source && { href: item.source, label: item.sourceLabel || 'Сайт партнёра' },
     ...(item.readingLinks || [])
   ].filter(Boolean);
+  const photos = item.photos || [];
   return page(item.title, back, `
   <article class="library-page offer-page">
     <a class="guide-back" href="${back}">${escape(sectionTitle(section))}</a>
-    <header class="offer-heading">
-      <h1>${escape(item.title)}</h1>
-      ${benefit ? `<p class="intro">${publicationText(benefit)}</p>` : ''}
-    </header>
-    ${presentsScreen || offerTerms.length ? `<section class="offer-terms" aria-labelledby="offer-terms">
-      <h2 id="offer-terms">Условия</h2>
-      ${presentsScreen ? `<div class="offer-presentation">
-        <p>Покажите этот экран сотруднику партнёра.</p>
-        <p class="note">Подписка ${escape(profile.subscription)}</p>
+    <div class="offer-layout">
+      <div class="offer-copy">
+        <header class="offer-heading">
+          <h1>${escape(item.title)}</h1>
+          ${benefit ? `<p class="intro">${publicationText(benefit)}</p>` : ''}
+        </header>
+        ${presentsScreen || offerTerms.length ? `<section class="offer-terms" aria-labelledby="offer-terms">
+          <h2 id="offer-terms">Условия</h2>
+          ${presentsScreen ? `<div class="offer-presentation">
+            <p>Покажите этот экран сотруднику партнёра.</p>
+            <p class="note">Подписка ${escape(profile.subscription)}</p>
+          </div>` : ''}
+          ${paragraphs(offerTerms)}
+        </section>` : ''}
+        ${actions.length ? `<ul class="offer-actions" role="list">
+          ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
+        </ul>` : ''}
+      </div>
+      ${photos.length ? `<div class="offer-gallery">
+        ${photos.map((photo, index) => `<figure>
+          ${picture(photo, { eager: index === 0 })}
+          <figcaption class="note">
+            <a href="${escape(photo.source)}">${escape(photo.caption)}</a>
+            ${photo.credit ? `<span class="offer-photo-credit">${escape(photo.credit)}</span>` : ''}
+          </figcaption>
+        </figure>`).join('')}
       </div>` : ''}
-      ${paragraphs(offerTerms)}
-    </section>` : ''}
-    ${actions.length ? `<ul class="offer-actions" role="list">
-      ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
-    </ul>` : ''}
+    </div>
   </article>`, { profile });
 }
 

@@ -33,6 +33,7 @@ export function createLibrary(catalog) {
   for (const { items } of librarySections) {
     for (const item of items) {
       if (item.photo?.file) addSiteAsset('/media/' + item.photo.file, item.groups);
+      for (const photo of item.photos || []) addSiteAsset('/media/' + photo.file, item.groups);
       if (item.photo?.src?.startsWith('/article-media/')) addSiteAsset(item.photo.src, item.groups);
       for (const [, path] of (item.html || '').matchAll(/(?:src|href)="(\/(?:media|article-media)\/[^"#?]+)"/g)) {
         addSiteAsset(path, item.groups);
