@@ -525,103 +525,35 @@ figcaption { margin-top: .55rem; }
   margin-block-start: var(--space-cluster);
 }
 
-.subscription-heading .intro {
-  max-inline-size: 54ch;
-  color: var(--quiet);
-  font-size: var(--type-body);
-}
-
-.subscription-comparison {
+.membership-comparison {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: var(--group) var(--column-gap);
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: clamp(1.5rem, 3.5vw, 2.7rem) clamp(1.5rem, 5vw, 4rem);
+  max-inline-size: 58rem;
   margin-block-start: var(--group);
 }
 
-.subscription-offer {
+.membership-comparison h2 {
+  font-size: clamp(2.0625rem, 1.5rem + 2.12vw, 3.75rem);
+  line-height: 1.03;
+}
+
+.membership-comparison ul {
   display: grid;
-  align-content: start;
-  gap: var(--space-cluster);
-  max-inline-size: 49ch;
-}
-
-.subscription-offer h2 {
-  margin-block-end: var(--space-tight);
-}
-
-.subscription-offer .subscription-key {
-  font-size: var(--type-lead);
-  line-height: 1.36;
-}
-
-.subscription-perks {
-  display: grid;
-  gap: var(--space-tight);
+  gap: .3rem;
+  max-inline-size: 42ch;
+  margin-block-start: .65rem;
   padding-inline-start: 1.05em;
   list-style: disc;
 }
 
-.subscription-availability {
-  margin-block-start: var(--space-tight);
-  color: var(--quiet);
+.membership-comparison .note {
+  max-inline-size: 46ch;
+  margin-block-start: .75rem;
 }
 
-.subscription-source {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: .3em;
-  min-block-size: 44px;
-  min-inline-size: 44px;
-  max-inline-size: 100%;
-  font-family: var(--label);
-}
-
-.subscription-source-external { text-decoration: none; }
-
-.subscription-source-label {
-  text-decoration: underline var(--link-underline-color);
-  text-decoration-thickness: 1px;
-  text-underline-offset: var(--link-underline-offset);
-}
-
-.subscription-source-external:focus-visible .subscription-source-label {
-  text-decoration-color: currentColor;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .subscription-source-external:hover .subscription-source-label { text-decoration-color: currentColor; }
-}
-
-.subscription-source-arrow {
-  flex: none;
-  font: normal .8em/1 var(--reading);
-}
-
-.subscription-house {
-  grid-column: 1 / -1;
-  max-inline-size: 52rem;
-}
-
-.subscription-house img {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-}
-
-.subscription-house figcaption {
-  margin-block-start: var(--space-tight);
-  color: var(--quiet);
-  font: normal var(--type-caption)/var(--leading-label) var(--label);
-}
-
-.benefits-program-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight) var(--space-row);
-  margin-block-start: var(--group);
-}
+.membership-comparison .action { margin-block-start: .85rem; }
+.subscription-page .offer-actions { margin-block-start: var(--group); }
 
 .membership-plan-list {
   display: grid;
@@ -1281,16 +1213,18 @@ figcaption { margin-top: .55rem; }
   font-family: var(--label);
 }
 
-.footer .external-link-ending { white-space: nowrap; }
-.footer .external-link-mark {
+.external-link-ending { white-space: nowrap; }
+.external-link-mark {
+  --external-link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 9.5 9.5 2.5m-5 0h5v5' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   display: inline-block;
   inline-size: .75em;
   block-size: .75em;
   margin-inline-start: .23em;
   vertical-align: .04em;
+  background-color: currentColor;
+  -webkit-mask: var(--external-link-icon) center / contain no-repeat;
+  mask: var(--external-link-icon) center / contain no-repeat;
 }
-
-.footer .external-link-mark path { stroke-width: 1.2px; }
 
 @media (min-width: 42rem) {
   .in-issue .contents, .materials, .guide-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
