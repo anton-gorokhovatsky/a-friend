@@ -13,6 +13,8 @@ if (service.href !== service.origin + '/' ||
   throw new Error('AF_PAGES_API_ORIGIN must be the cabinet HTTPS origin.');
 }
 
+const memberScript = new URL('member.mjs', assets);
+const memberVersion = createHash('sha256').update(await readFile(memberScript)).digest('hex');
 const sharedStyles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const stylesheets = [
   ['styles.css', sharedStyles.replaceAll('url("/media/', 'url("./media/')],
@@ -36,7 +38,7 @@ const html = `<!doctype html>
   <title>Вход в A–Friend</title>
   <link rel="icon" href="data:,">
   ${stylesheetLinks}
-  <script type="module" src="${base}member.js"></script>
+  <script type="module" src="${base}member.js?v=${memberVersion}"></script>
 </head>
 <body class="member-site">
   <a class="skip" href="#content">К содержанию</a>
@@ -94,7 +96,8 @@ for (const name of entries) {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, html);
 }
-await copyFile(new URL('member.mjs', assets), join(output, 'member.js'));
+await copyFile(memberScript, join(output, 'member.js'));
+await copyFile(new URL('session-worker.js', assets), join(output, 'session-worker.js'));
 await copyFile(new URL('guide-reader.mjs', assets), join(output, 'guide-reader.js'));
 for (const [name, content] of stylesheets) {
   await writeFile(join(output, name), content);
