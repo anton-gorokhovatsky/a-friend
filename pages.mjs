@@ -223,17 +223,24 @@ const suggestedNews = ['bilbao', 'badaevsky-design', 'vyksa-residency'];
 
 function newsCard(section, item, { titleTag = 'h2', showDate = true, showSummary = false, lead = false } = {}) {
   const published = showDate && catalogDate(item.date);
+  const rubric = item.meta;
+  const rubricPrefix = rubric + ':';
+  const subject = rubric && item.title.startsWith(rubricPrefix)
+    ? item.title.slice(rubricPrefix.length).trimStart()
+    : '';
+  const headline = subject ? subject.charAt(0).toLocaleUpperCase('ru') + subject.slice(1) : item.title;
   const metadata = [
     published ? `<time datetime="${escape(item.date)}">${escape(published)}</time>` : '',
-    item.meta && !item.title.startsWith(item.meta + ':') ? escape(item.meta) : ''
+    rubric ? escape(rubric) : ''
   ].filter(Boolean).join(' · ');
   const headingId = item.id ? `news-title-${escape(item.id)}` : '';
-  return `<a class="news-card${lead ? ' news-lead' : ''}" href="${escape(itemUrl(section, item))}"
-    ${headingId ? `aria-labelledby="${headingId}"` : ''}>
+  const linkName = subject ? `aria-label="${escape(item.title)}"`
+    : headingId ? `aria-labelledby="${headingId}"` : '';
+  return `<a class="news-card${lead ? ' news-lead' : ''}" href="${escape(itemUrl(section, item))}" ${linkName}>
     ${item.photo ? `<figure class="news-photo">${picture(item.photo, { eager: lead, thumbnail: true })}</figure>` : ''}
     <div class="news-copy">
       ${metadata ? `<p class="note">${metadata}</p>` : ''}
-      <${titleTag}${headingId ? ` id="${headingId}"` : ''}>${publicationText(item.title)}</${titleTag}>
+      <${titleTag}${headingId ? ` id="${headingId}"` : ''}>${publicationText(headline)}</${titleTag}>
       ${showSummary && item.summary ? `<p class="news-dek">${escape(item.summary)}</p>` : ''}
     </div>
   </a>`;

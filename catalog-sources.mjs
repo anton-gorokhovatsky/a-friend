@@ -7,6 +7,16 @@ const italianDigest = {
 
 // Verified public sources for the subscription catalog.
 const sources = {
+  news: new Map([
+    ['ghent-design-museum', { fallbackMeta: 'Архитектура' }],
+    ['sculpt', { fallbackMeta: 'Дизайн' }],
+    ['berezhkovskaya', { fallbackMeta: 'Архитектура' }],
+    ['mutina', { fallbackMeta: 'Дизайн' }],
+    ['doobies', { fallbackMeta: 'Дизайн' }],
+    ['moncler', { fallbackMeta: 'Дизайн' }],
+    ['lucas-museum', { fallbackMeta: 'Архитектура' }],
+    ['mastersuit-oma', { fallbackMeta: 'Рестораны' }]
+  ]),
   benefits: new Map([
     ['richter', { source: 'https://richterhotel.com/' }]
   ]),
@@ -150,11 +160,12 @@ export function withCatalogSources(sections) {
       const source = sectionSources.get(item.id || item.title);
       if (!source || item.href) return [item];
 
-      const { duplicateOf, readingLinks, videoSizes, ...reading } = source;
+      const { duplicateOf, readingLinks, videoSizes, fallbackMeta, ...reading } = source;
       if (duplicateOf && section.items.some(other => other.title === duplicateOf &&
         JSON.stringify(other.groups) === JSON.stringify(item.groups))) return [];
 
       const supplemented = { ...item, ...reading };
+      if (fallbackMeta && !supplemented.meta) supplemented.meta = fallbackMeta;
       if (videoSizes && item.videos) {
         supplemented.videos = item.videos.map(video => ({
           ...video, ...videoSizes[video.asset]
