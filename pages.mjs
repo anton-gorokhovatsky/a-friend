@@ -1,3 +1,4 @@
+import { cabinetNavigation } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
 import { roomDateMinimum, roomPath } from './room-form.mjs';
@@ -21,7 +22,7 @@ function figure(photo, options) {
 }
 
 const accountNavigation = [
-  ['/account/', 'Материалы'],
+  cabinetNavigation[0],
   ['/account/guides/', 'Гиды'],
   ['/account/calendar/', 'Афиша'],
   ['/account/benefits/', 'Привилегии'],
@@ -347,39 +348,75 @@ function libraryItem(section, item, profile, library) {
 }
 
 function accountHome(profile, { librarySections, openingArticleId }) {
-  const news = librarySections.find(section => section.id === 'news');
-  const items = entriesFor(news, profile);
-  const openingArticle = items.find(item => item.id === openingArticleId) || items.find(item => item.id && item.photo);
-  const latest = items.filter(item => item !== openingArticle).slice(0, 3);
-  return page('Материалы', '/account/', `
-  <header class="simple-header account-heading">
-    <h1>Материалы</h1>
-  </header>
-  ${openingArticle ? `<article class="account-feature" aria-labelledby="account-article">
-    <div>
-      <a class="account-section-label" href="/account/news/">A–News</a>
-      <h2 id="account-article"><a href="${escape(itemUrl(news, openingArticle))}">${escape(openingArticle.title)}</a></h2>
-      ${openingArticle.summary ? `<p>${escape(openingArticle.summary)}</p>` : ''}
-    </div>
-    ${figure(openingArticle.photo, { eager: true })}
-  </article>` : ''}
-  ${latest.length ? `<section class="account-latest" aria-labelledby="latest-title">
-    <h2 id="latest-title">Ещё в A–News</h2>
-    <ul role="list">${latest.map(item => `
-      <li><a class="account-story" href="${escape(itemUrl(news, item))}">
-        ${item.photo ? picture(item.photo, { thumbnail: true }) : ''}
-        <span class="account-story-title">${escape(item.title)}</span>
-      </a></li>`).join('')}
-    </ul>
-  </section>
-` : ''}
-  <section class="account-sections" aria-labelledby="account-sections-title">
-    <h2 id="account-sections-title">Рубрики</h2>
-    <nav aria-label="Рубрики A–Friend" class="account-index">
-      <ul role="list">${librarySections.map(section =>
-        `<li><a href="${sectionUrl(section)}">${escape(section.title)}</a></li>`).join('')}</ul>
-    </nav>
-  </section>`, { profile });
+  const featured = ['guides', 'benefits', 'news', 'calendar'];
+  const sections = new Map(librarySections.map(section => [section.id, section]));
+  const itemsIn = id => sections.has(id) ? entriesFor(sections.get(id), profile) : [];
+  const articles = itemsIn('news');
+  const guides = itemsIn('guides');
+  const gallery = itemsIn('gallery');
+  const guideCount = guides.length;
+  const guideLabel = { one: 'путеводитель', few: 'путеводителя', many: 'путеводителей' };
+  const photos = {
+    guides: guides.find(item => item.photo)?.photo,
+    benefits: articles.find(item => item.id === 'joser')?.photo,
+    news: (articles.find(item => item.id === openingArticleId) || articles.find(item => item.photo))?.photo,
+    calendar: gallery.find(item => item.id === 'architecture-2')?.photo
+  };
+  const notes = {
+    guides: guideCount ? guideCount + ' ' + guideLabel[new Intl.PluralRules('ru').select(guideCount)] : 'Гиды по городам',
+    benefits: 'Предложения партнёров',
+    news: 'Архитектура и дизайн',
+    calendar: 'События A–House'
+  };
+  const tiles = featured.filter(id => sections.has(id)).map(id => {
+    const section = sections.get(id);
+    const href = sectionUrl(section);
+    const title = cabinetNavigation.find(([path]) => path === href)[1];
+    return `<li>
+      <a class="home-tile" href="${href}">
+        <span class="home-tile-media">${photos[id] ? picture(photos[id], { thumbnail: true }) : ''}</span>
+        <span class="home-tile-title">${escape(title)}</span>
+        <span class="home-tile-note">${escape(notes[id])}</span>
+      </a>
+    </li>`;
+  }).join('');
+  const otherSections = librarySections.filter(section => !featured.includes(section.id));
+  const updates = profile.group === 'friend' && sections.has('benefits') ? `
+    <section class="home-updates" aria-labelledby="home-updates-title">
+      <header class="home-updates-heading">
+        <h2 id="home-updates-title">Что нового</h2>
+        <time class="note" datetime="2026-12-06">6 декабря 2026 года</time>
+      </header>
+      <ul role="list">
+        <li>
+          <a class="home-update" href="/account/benefits/#membership-plans-title"
+            aria-labelledby="home-plans" aria-describedby="home-plans-description">
+            <h3 id="home-plans">Планы A–Friend на 2027 год</h3>
+            <p id="home-plans-description">Лекции A–School, фестиваль A–Fest и экскурсии A–Index.</p>
+          </a>
+        </li>
+        <li>
+          <a class="home-update" href="/account/benefits/#membership-current"
+            aria-labelledby="home-comparison" aria-describedby="home-comparison-description">
+            <h3 id="home-comparison">Сравнение A–Friend и A–Member</h3>
+            <p id="home-comparison-description">Что уже входит в подписку и что даёт членство в клубе.</p>
+          </a>
+        </li>
+      </ul>
+    </section>` : '';
+  return page('Главная', '/account/', `
+    <div class="cabinet-home">
+      <header class="simple-header account-heading">
+        <h1>В подписке</h1>
+      </header>
+      <ul class="home-tiles" aria-label="Основные разделы" role="list">${tiles}</ul>
+      ${updates}
+      <section class="home-more" aria-labelledby="home-more-title">
+        <h2 id="home-more-title">Другие разделы</h2>
+        <ul role="list">${otherSections.map(section =>
+          `<li><a href="${sectionUrl(section)}">${escape(section.title)}</a></li>`).join('')}</ul>
+      </section>
+    </div>`, { profile });
 }
 
 function accountSearch(profile, params, { librarySections }) {

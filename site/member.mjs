@@ -53,7 +53,9 @@ function accountRoute(value) {
     parameters.set('request', url.searchParams.get('request'));
   }
   const query = parameters.toString();
-  return url.pathname + (query ? '?' + query : '') + (url.hash === '#request-status' ? url.hash : '');
+  const benefitAnchor = url.pathname === '/account/benefits/' &&
+    ['#membership-plans-title', '#membership-current'].includes(url.hash);
+  return url.pathname + (query ? '?' + query : '') + (benefitAnchor || url.hash === '#request-status' ? url.hash : '');
 }
 
 function place(route) {
@@ -206,17 +208,21 @@ function showCabinet(html, route, previous) {
     if (current) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
-  document.title = heading.textContent + ' — A–Friend';
+  const pageTitle = template.content.querySelector('title')?.textContent;
+  document.title = path === accountRoot && pageTitle ? pageTitle : heading.textContent + ' — A–Friend';
   announce('');
   loadImages(content, currentRender.signal);
   const returningTo = previous?.via && linksTo(previous.via)[previous.index];
-  const target = content.querySelector('[aria-invalid="true"]') ||
-    (route.endsWith('#request-status') && content.querySelector('#request-status')) || returningTo || heading;
+  const fragmentId = new URL(route, entry).hash.slice(1);
+  const destination = fragmentId && content.querySelector('#' + fragmentId);
+  const target = content.querySelector('[aria-invalid="true"]') || destination || returningTo || heading;
   if (!target.matches('input, textarea, button, a[href]')) target.tabIndex = -1;
   target.focus({ preventScroll: true });
   if (target === returningTo) window.scrollTo(0, previous.scrollY);
   else if (target === heading) window.scrollTo(0, 0);
-  else target.scrollIntoView({ block: 'nearest' });
+  else if (target === destination && path === '/account/benefits/') {
+    (target.closest('.membership-plans') || target).scrollIntoView({ block: 'start' });
+  } else target.scrollIntoView({ block: 'nearest' });
 }
 
 async function fetchFile(path, signal) {

@@ -1,3 +1,4 @@
+import { cabinetNavigation } from '../navigation.mjs';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,11 +34,11 @@ const html = `<!doctype html>
     <button class="member-signout" type="button" hidden>Выйти</button>
     <nav class="member-nav" aria-label="Разделы A–Friend" hidden>
       <ul role="list">
-        <li><a href="${base}" data-route="/account/">Материалы</a></li>
-        <li><a href="${base}#/guides/" data-route="/account/guides/">Гиды</a></li>
-        <li><a href="${base}#/benefits/" data-route="/account/benefits/">Привилегии</a></li>
-        <li><a href="${base}#/news/" data-route="/account/news/">A–News</a></li>
-        <li><a href="${base}#/calendar/" data-route="/account/calendar/">Афиша</a></li>
+        ${cabinetNavigation.map(([route, label]) => {
+          const section = route.slice('/account/'.length);
+          const href = section ? base + '#/' + section : base;
+          return `<li><a href="${href}" data-route="${route}">${label}</a></li>`;
+        }).join('\n        ')}
       </ul>
     </nav>
   </header>
