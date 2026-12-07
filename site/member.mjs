@@ -43,6 +43,7 @@ const assetPattern = /^\/(?:account\/media\/|media\/|article-media\/)(?:[a-z0-9_
 let session = '';
 let sessionEndsDuringRestore;
 let navigationRequest;
+let cachedSessionCheck;
 let currentRender;
 let observer;
 const assetUrls = new Set();
@@ -227,11 +228,13 @@ function stopRender() {
 
 function showLogin(message = '') {
   navigationRequest?.abort();
+  stopCachedSessionCheck();
   stopRender();
   clearLoginError();
   setSession('');
   content.replaceChildren();
   content.hidden = true;
+  content.style.removeProperty('visibility');
   nav.hidden = true;
   signOut.hidden = true;
   login.hidden = false;
@@ -247,6 +250,36 @@ function endLocalSession(message) {
     Promise.all([sessionWorker, sessionFingerprint(previous)]).then(([worker, fingerprint]) => {
       worker?.postMessage({ type: 'end-session', fingerprint });
     }).catch(() => {});
+  }
+}
+
+function stopCachedSessionCheck() {
+  cachedSessionCheck?.abort();
+  cachedSessionCheck = undefined;
+}
+
+async function checkCachedSession() {
+  const previous = session;
+  const controller = new AbortController();
+  cachedSessionCheck = controller;
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await request(accountRoot, { method: 'HEAD', sessionToken: previous, signal: controller.signal });
+    if (cachedSessionCheck !== controller || session !== previous) return;
+    if (response.status === 401) {
+      endLocalSession('Войдите снова, чтобы открыть кабинет.');
+    } else if (response.ok) {
+      content.style.removeProperty('visibility');
+    } else {
+      throw new Error('Session could not be checked');
+    }
+  } catch {
+    if (cachedSessionCheck === controller && session === previous && content.style.visibility === 'hidden') {
+      shellError('Не удалось проверить вход', requestedRoute(), 'Повторить проверку');
+    }
+  } finally {
+    clearTimeout(timer);
+    if (cachedSessionCheck === controller) cachedSessionCheck = undefined;
   }
 }
 
@@ -388,10 +421,12 @@ function showCabinet(html, route, previous, showHeadingFocus = false) {
   if (!heading) throw new Error('Cabinet heading missing');
   const path = new URL(route, entry).pathname;
   const section = template.content.querySelector('.account-masthead nav a[aria-current]')?.getAttribute('href');
+  stopCachedSessionCheck();
   stopRender();
   currentRender = new AbortController();
   content.parentElement.dataset.view = path === accountRoot ? 'home' : path.split('/')[2];
   content.replaceChildren(fragment);
+  content.style.removeProperty('visibility');
   login.hidden = true;
   content.hidden = false;
   updateNavigation(path, section);
@@ -496,6 +531,7 @@ function shellError(message, route, retryLabel) {
   }
   panel.append(header, actions);
   content.replaceChildren(panel);
+  content.style.removeProperty('visibility');
   content.hidden = false;
   login.hidden = true;
   content.parentElement.dataset.view = '';
@@ -668,6 +704,16 @@ document.querySelector('.skip').addEventListener('click', event => {
 });
 history.scrollRestoration = 'manual';
 window.addEventListener('popstate', event => navigate(requestedRoute(), { previous: event.state }));
+window.addEventListener('pagehide', event => {
+  stopCachedSessionCheck();
+  if (event.persisted && session && !content.hidden) {
+    navigationRequest?.abort();
+    content.style.visibility = 'hidden';
+  }
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && session && content.style.visibility === 'hidden') checkCachedSession();
+});
 login.querySelector('h1').tabIndex = -1;
 for (const control of signIn.elements) control.disabled = false;
 
