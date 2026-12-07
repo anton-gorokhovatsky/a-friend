@@ -160,7 +160,7 @@ function itemMetadata(item) {
 function libraryList(section, profile, titleTag = 'h2', items = entriesFor(section, profile)) {
   const available = items.filter(item => itemUrl(section, item));
   if (!available.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
-  return `<ul class="library-entries" role="list">
+  return `<ul class="library-entries${section.id === 'guides' ? ' guide-catalog' : ''}" role="list">
     ${available.map(item => {
       const href = itemUrl(section, item);
       const meta = section.id === 'guides' && item.documents?.length
@@ -217,7 +217,7 @@ const newsModes = [
   { id: 'by-date', path: newsPath + 'by-date/', title: 'По дате' },
   { id: 'grid', path: newsPath + 'grid/', title: 'Плитка' }
 ];
-const suggestedNews = ['bilbao', 'badaevsky-design', 'vyksa-residency'];
+const focusHighlights = ['bilbao', 'badaevsky-design', 'vyksa-residency'];
 
 function newsMetadata(item, showDate = true) {
   const published = showDate && catalogDate(item.date);
@@ -227,7 +227,7 @@ function newsMetadata(item, showDate = true) {
   return `<p class="note news-meta">${[date, rubric].filter(Boolean).join(' ')}</p>`;
 }
 
-function newsCard(section, item, { titleTag = 'h2', showDate = true, showSummary = false, lead = false } = {}) {
+function newsCard(section, item, { showDate = true, lead = false } = {}) {
   const rubric = item.meta;
   const rubricPrefix = rubric + ':';
   const subject = rubric && item.title.startsWith(rubricPrefix)
@@ -236,15 +236,16 @@ function newsCard(section, item, { titleTag = 'h2', showDate = true, showSummary
   const headline = subject ? subject.charAt(0).toLocaleUpperCase('ru') + subject.slice(1) : item.title;
   const metadata = newsMetadata(item, showDate);
   const headingId = item.id ? `news-title-${escape(item.id)}` : '';
-  const heading = `<${titleTag}${headingId ? ` id="${headingId}"` : ''}>${publicationText(headline)}</${titleTag}>`;
+  const heading = `<h2${headingId ? ` id="${headingId}"` : ''}>${publicationText(headline)}</h2>`;
   const linkName = subject ? `aria-label="${escape(item.title)}"`
     : headingId ? `aria-labelledby="${headingId}"` : '';
+  const photo = item.photo ? `<figure class="news-photo">${picture(item.photo, { eager: lead, thumbnail: true })}</figure>` : '';
+  const copy = `<div class="news-copy">
+    ${lead ? heading + metadata : metadata + heading}
+    ${lead && item.summary ? `<p class="news-dek">${publicationText(item.summary)}</p>` : ''}
+  </div>`;
   return `<a class="news-card${lead ? ' news-lead' : ''}" href="${escape(itemUrl(section, item))}" ${linkName}>
-    ${item.photo ? `<figure class="news-photo">${picture(item.photo, { eager: lead, thumbnail: true })}</figure>` : ''}
-    <div class="news-copy">
-      ${lead ? heading + metadata : metadata + heading}
-      ${showSummary && item.summary ? `<p class="news-dek">${escape(item.summary)}</p>` : ''}
-    </div>
+    ${lead ? copy + photo : photo + copy}
   </a>`;
 }
 
@@ -269,28 +270,12 @@ function newsTimeline(section, articles) {
 
 function newsFocus(section, articles, openingArticleId) {
   const lead = articles.find(item => item.id === openingArticleId) || articles[0];
-  const recommendations = suggestedNews.map(id => articles.find(item => item.id === id))
+  const highlights = focusHighlights.map(id => articles.find(item => item.id === id))
     .filter(item => item && item !== lead);
-  const selected = new Set([lead, ...recommendations]);
-  const recent = articles.filter(item => !selected.has(item)).slice(0, 3);
-  return `<div class="news-focus${recommendations.length ? ' news-focus-with-picks' : ''}">
-    <article>${newsCard(section, lead, { showSummary: true, lead: true })}</article>
-    ${recommendations.length ? `<section class="news-picks" aria-labelledby="news-picks-title">
-      <h2 id="news-picks-title">Рекомендуем</h2>
-      <ul class="news-pick-list" role="list">${recommendations.map(article => `<li>${newsCard(section, article, {
-        titleTag: 'h3', showDate: false
-      })}</li>`).join('')}</ul>
-    </section>` : ''}
-  </div>
-  ${recent.length ? `<section class="news-more" aria-labelledby="news-more-title">
-    <header class="news-more-heading">
-      <h2 id="news-more-title">Последние публикации</h2>
-      <a href="${newsModes[1].path}">Все публикации по дате</a>
-    </header>
-    <ul class="news-grid" role="list">${recent.map(article => `<li>${newsCard(section, article, {
-      titleTag: 'h3'
-    })}</li>`).join('')}</ul>
-  </section>` : ''}`;
+  const featured = [lead, ...highlights];
+  const ordered = [...featured, ...articles.filter(item => !featured.includes(item))];
+  return `<ul class="news-focus-list" role="list">${ordered.map((item, index) =>
+    `<li>${newsCard(section, item, { lead: index === 0 })}</li>`).join('')}</ul>`;
 }
 
 function newsSection(section, profile, library, mode = newsModes[0]) {
@@ -339,11 +324,9 @@ function pressList(section, items, profile, library) {
   }
 
   return `
+    ${editions.length && articles.length ? `<a class="press-articles-link" href="${sectionUrl(section)}#press-articles-title">Статьи из выпусков</a>` : ''}
     ${editions.length ? `<section class="press-archive" aria-labelledby="press-archive-title">
-      <header class="press-archive-heading">
-        <h2 class="press-group-title" id="press-archive-title">Выпуски целиком</h2>
-        ${articles.length ? `<a class="press-articles-link" href="${sectionUrl(section)}#press-articles-title">Статьи из выпусков</a>` : ''}
-      </header>
+      <h2 class="press-group-title" id="press-archive-title">Выпуски целиком</h2>
       ${publicationCards(section, editions, 'press-editions', 'h3')}
     </section>` : ''}
     ${articles.length ? `<section class="press-articles" aria-labelledby="press-articles-title">
@@ -378,11 +361,11 @@ function membershipComparison() {
         <li>Закрытые встречи, лекции, выставки и события резидентов</li>
         <li>Возможность проводить встречи в Доме и приглашать гостей</li>
       </ul>
+      <div class="membership-upgrade">
+        <p class="note">В A–Member входят приложение и издания.</p>
+        <a class="action" href="https://ahouseproject.com/member">Открыть анкету A–Member</a>
+      </div>
     </section>
-  </div>
-  <div class="membership-upgrade">
-    <p class="note">В A–Member входят приложение и издания.</p>
-    <a class="action" href="https://ahouseproject.com/member">Открыть анкету A–Member</a>
   </div>`;
 }
 
@@ -475,8 +458,10 @@ function librarySection(section, profile, library) {
     </section>
     <section class="library-related" aria-labelledby="house-services">
       <h2 id="house-services">В Доме A–House</h2>
-      <a href="${roomPath}">Переговорная Mantera</a>
-      <p>Подготовить черновик запроса на встречу.</p>
+      <a class="publication-card" href="${roomPath}" aria-labelledby="room-service-title" aria-describedby="room-service-summary">
+        <h3 class="publication-title" id="room-service-title">Переговорная Mantera</h3>
+        <p class="benefits-summary" id="room-service-summary">Подготовить черновик запроса на встречу.</p>
+      </a>
     </section>
     ${compareMembership ? `<section class="membership-levels" aria-labelledby="membership-levels-title">
       <h2 id="membership-levels-title">Подписка и членство</h2>
@@ -490,7 +475,7 @@ function librarySection(section, profile, library) {
   <div class="library-page">
     <header class="${benefits ? 'benefits-heading' : 'library-heading'}">
       <h1>${escape(title)}</h1>
-      ${intro ? `<p class="intro">${escape(intro)}</p>` : ''}
+      ${intro ? `<p class="intro">${publicationText(intro)}</p>` : ''}
     </header>
     ${listing}
   </div>`, { profile });
@@ -498,14 +483,20 @@ function librarySection(section, profile, library) {
 
 function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, errors = {}, requests = [], saved } = {}) {
   const firstError = Object.keys(errors)[0];
-  const fieldError = name => errors[name]
-    ? ` aria-invalid="true" aria-describedby="room-error-${name}"${firstError === name ? ' autofocus' : ''}`
-    : '';
-  const input = (name, label, attributes) => `<div class="room-field">
-    <label for="room-field-${name}">${label}</label>
-    <input id="room-field-${name}" name="${name}" value="${escape(fields[name] || '')}" ${attributes} required${fieldError(name)}>
-    ${errors[name] ? `<span class="room-field-error" id="room-error-${name}">${escape(errors[name])}</span>` : ''}
-  </div>`;
+  const fieldState = (name, hintId) => {
+    const error = errors[name];
+    const description = [error && `room-error-${name}`, hintId].filter(Boolean).join(' ');
+    return `${error ? ' aria-invalid="true"' : ''}${description ? ` aria-describedby="${description}"` : ''}${firstError === name ? ' autofocus' : ''}`;
+  };
+  const input = (name, label, attributes, hint) => {
+    const hintId = hint && `room-hint-${name}`;
+    return `<div class="room-field">
+      <label for="room-field-${name}">${label}</label>
+      <input id="room-field-${name}" name="${name}" value="${escape(fields[name] || '')}" ${attributes} required${fieldState(name, hintId)}>
+      ${errors[name] ? `<span class="room-field-error" id="room-error-${name}">${escape(errors[name])}</span>` : ''}
+      ${hint ? `<p class="note" id="${hintId}">${publicationText(hint)}</p>` : ''}
+    </div>`;
+  };
   const date = value => fullDate.format(new Date(value + 'T12:00:00Z'));
   return page('Переговорная Mantera', '/account/benefits/', `
   <div class="library-page room-page">
@@ -534,10 +525,10 @@ function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, error
                 ${input('end', 'Окончание', 'type="time"')}
               </div>
             </fieldset>
-            ${input('guests', 'Сколько будет гостей', 'type="number" min="1" step="1" inputmode="numeric"')}
+            ${input('guests', 'Сколько будет гостей', 'type="number" min="1" step="1" inputmode="numeric"', room.equipment)}
             <div class="room-field">
               <label for="room-field-format">Формат встречи</label>
-              <textarea id="room-field-format" name="format" rows="3" maxlength="400" required${fieldError('format')}>${escape(fields.format || '')}</textarea>
+              <textarea id="room-field-format" name="format" rows="3" maxlength="400" required${fieldState('format')}>${escape(fields.format || '')}</textarea>
               ${errors.format ? `<span class="room-field-error" id="room-error-format">${escape(errors.format)}</span>` : ''}
             </div>
             <button type="submit" class="action">Сохранить черновик</button>
@@ -545,7 +536,6 @@ function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, error
       </section>
       <div class="room-details">
         <p>${escape(room.summary)}</p>
-        <p>${escape(room.equipment)}</p>
         <details>
           <summary>План этажа</summary>
           ${figure(room.photo)}
@@ -569,8 +559,10 @@ function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, error
 function partnerOffer(section, item, profile) {
   const back = sectionUrl(section);
   const { benefit, terms } = partnerOfferCopy(item);
+  const originalInstruction = 'Для получения скидки предъявите экран приложения A-House.';
+  const presentsScreen = terms.includes(originalInstruction);
+  const offerTerms = terms.filter(term => term !== originalInstruction);
   const actions = [
-    item.membershipConfirmation && { href: '/account/membership/', label: 'Показать подписку', primary: true },
     item.source && { href: item.source, label: item.sourceLabel || 'Сайт партнёра' },
     ...(item.readingLinks || [])
   ].filter(Boolean);
@@ -579,14 +571,18 @@ function partnerOffer(section, item, profile) {
     <a class="guide-back" href="${back}">${escape(sectionTitle(section))}</a>
     <header class="offer-heading">
       <h1>${escape(item.title)}</h1>
-      ${benefit ? `<p>${escape(benefit)}</p>` : ''}
+      ${benefit ? `<p class="intro">${publicationText(benefit)}</p>` : ''}
     </header>
-    ${terms.length ? `<section class="offer-terms" aria-labelledby="offer-terms">
+    ${presentsScreen || offerTerms.length ? `<section class="offer-terms" aria-labelledby="offer-terms">
       <h2 id="offer-terms">Условия</h2>
-      ${paragraphs(terms)}
+      ${presentsScreen ? `<div class="offer-presentation">
+        <p>Покажите этот экран сотруднику партнёра.</p>
+        <p class="note">Подписка ${escape(profile.subscription)}</p>
+      </div>` : ''}
+      ${paragraphs(offerTerms)}
     </section>` : ''}
     ${actions.length ? `<ul class="offer-actions" role="list">
-      ${actions.map(action => `<li><a${action.primary ? ' class="action"' : ''} href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
+      ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
     </ul>` : ''}
   </article>`, { profile });
 }
@@ -602,11 +598,11 @@ function libraryItem(section, item, profile, library) {
   const documents = documentLinks(item, profile, library, press ? 'Скачать выпуск' : undefined);
   const videos = (item.videos || []).filter(video => library.participantMediaAllowed(video.asset, profile));
   const actions = [
-    item.membershipConfirmation && { href: '/account/membership/', label: 'Показать подписку' },
+    item.membershipConfirmation && { href: '/account/membership/', label: 'Статус подписки' },
     item.source && { href: item.source, label: item.sourceLabel || 'Публикация на сайте A–News' },
     ...(item.readingLinks || [])
   ].filter(Boolean);
-  const readingActions = actions.length ? `<ul class="issue-end library-actions" role="list">
+  const readingActions = actions.length ? `<ul class="${actionsAbovePhoto ? '' : 'issue-end '}library-actions" role="list">
     ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
   </ul>` : '';
   return page(item.title, sectionUrl(section), `
@@ -617,7 +613,7 @@ function libraryItem(section, item, profile, library) {
       <h1>${escape(item.title)}</h1>
       ${item.summary ? `<p class="intro">${escape(item.summary)}</p>` : ''}
     </header>
-    ${actionsAbovePhoto ? documents + readingActions : ''}
+    ${actionsAbovePhoto && (documents || readingActions) ? `<div class="library-intro-actions">${documents}${readingActions}</div>` : ''}
     ${item.photo ? figure(item.photo, { eager: true }) : ''}
     ${item.html || item.paragraphs ? `<div class="library-prose prose">${item.html || paragraphs(item.paragraphs)}</div>` : ''}
     ${videos.length ? `<div class="library-videos">
@@ -691,7 +687,7 @@ function accountHome(profile, { librarySections, openingArticleId }) {
   return page('Главная', '/account/', `
     <div class="cabinet-home">
       <header class="simple-header account-heading">
-        <h1>В подписке</h1>
+        <h1>${publicationText('В подписке')}</h1>
       </header>
       <ul class="home-tiles" aria-label="Основные разделы" role="list">${tiles}</ul>
       ${updates}
@@ -743,17 +739,13 @@ function accountProfile(profile) {
 }
 
 function membershipConfirmation(profile) {
-  const issued = new Intl.DateTimeFormat('ru', {
-    dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Moscow'
-  }).format(new Date());
-  return page('Подтверждение подписки', '/account/benefits/', `
+  return page('Статус подписки', '/account/benefits/', `
   <div class="library-page membership-page">
     <a class="guide-back" href="/account/benefits/">Привилегии</a>
     <header class="library-heading">
-      <h1>Подтверждение подписки</h1>
+      <h1>Статус подписки</h1>
       <p class="intro">${escape(profile.subscription)}</p>
     </header>
-    <p class="note">${escape(issued)}, московское время</p>
   </div>`, { profile });
 }
 
