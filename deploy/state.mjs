@@ -1,4 +1,5 @@
 import { roles } from '../profiles.mjs';
+import { homeCatalogEntries, homeVisitGap, previousHomeView } from '../home-updates.mjs';
 
 const text = new TextEncoder();
 const sessionName = 'a_friend_session';
@@ -93,5 +94,50 @@ export function createState(env) {
     }
   };
 
-  return { currentProfile, signIn, signOut, drafts };
+  async function loadArrivals(library) {
+    const entries = homeCatalogEntries(library)
+      .map(({ key, addedAt }) => [key, addedAt])
+      .sort(([left], [right]) => left.localeCompare(right));
+    const snapshot = JSON.stringify(entries);
+    const fingerprint = await hash(snapshot);
+    const [, , result] = await db.batch([
+      // The first import establishes the baseline. Its undated materials are not recent arrivals.
+      db.prepare(`insert or ignore into home_arrivals (entry, available_at)
+        select json_extract(value, '$[0]'),
+          coalesce(json_extract(value, '$[1]'), (select case when exists (select 1 from home_catalog_imports) then ? end))
+        from json_each(?)
+        where not exists (select 1 from home_catalog_imports where fingerprint = ?)`)
+        .bind(Date.now(), snapshot, fingerprint),
+      db.prepare('insert or ignore into home_catalog_imports (fingerprint) values (?)').bind(fingerprint),
+      db.prepare('select entry, available_at from home_arrivals where available_at is not null')
+    ]);
+    return new Map(result.results.map(({ entry, available_at }) => [entry, available_at]));
+  }
+
+  let catalogArrivals;
+  const home = {
+    async read(account, library) {
+      catalogArrivals ??= loadArrivals(library).catch(error => {
+        catalogArrivals = undefined;
+        throw error;
+      });
+      const [arrivals, visit] = await Promise.all([
+        catalogArrivals,
+        db.prepare('select viewed_at as viewedAt, previous_viewed_at as previous from home_views where account = ?')
+          .bind(account).first()
+      ]);
+      const now = Date.now();
+      return { arrivals, previous: previousHomeView(visit, now), now };
+    },
+    async record(account, viewedAt) {
+      await db.prepare(`insert into home_views (account, viewed_at) values (?, ?)
+        on conflict (account) do update set
+          previous_viewed_at = case when excluded.viewed_at - home_views.viewed_at >= ?
+            then home_views.viewed_at else home_views.previous_viewed_at end,
+          viewed_at = excluded.viewed_at
+        where excluded.viewed_at > home_views.viewed_at`).bind(account, viewedAt, homeVisitGap).run();
+    }
+  };
+
+  return { currentProfile, signIn, signOut, drafts, home };
 }

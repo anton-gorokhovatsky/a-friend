@@ -545,6 +545,26 @@ function shellError(message, route, retryLabel) {
   window.scrollTo(0, 0);
 }
 
+function acknowledgeHomeView(viewedAt) {
+  const { signal } = currentRender;
+  const token = session;
+  let sent = false;
+  function whenVisible() {
+    if (document.visibilityState !== 'visible') return;
+    requestAnimationFrame(() => {
+      if (sent || signal.aborted || session !== token || document.visibilityState !== 'visible' ||
+          content.hidden || content.style.visibility === 'hidden') return;
+      sent = true;
+      document.removeEventListener('visibilitychange', whenVisible);
+      request('/account/home-view/', {
+        method: 'POST', body: new URLSearchParams({ viewedAt }), signal, sessionToken: token
+      }).catch(() => {});
+    });
+  }
+  document.addEventListener('visibilitychange', whenVisible, { signal });
+  whenVisible();
+}
+
 async function navigate(route, { push = false, previous, trigger, savedDraft = false, showHeadingFocus = false } = {}) {
   if (!session) return;
   const remember = push && location.href !== place(route);
@@ -567,6 +587,8 @@ async function navigate(route, { push = false, previous, trigger, savedDraft = f
       const html = await response.text();
       if (controller.signal.aborted) return;
       showCabinet(html, route, previous, showHeadingFocus);
+      const viewedAt = response.headers.get('X-A-Friend-Home-At');
+      if (route === accountRoot && response.ok && viewedAt) acknowledgeHomeView(viewedAt);
     }
     if (remember) {
       history.replaceState(returnPoint, '');

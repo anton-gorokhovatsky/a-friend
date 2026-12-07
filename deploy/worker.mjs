@@ -1,4 +1,5 @@
 import { publicAssets } from '../catalog.mjs';
+import { homeViewHeader, homeViewPath, homeVisitGap } from '../home-updates.mjs';
 import { accessDenied, createPages, login } from '../pages.mjs';
 import { checkRoomRequest, roomPath } from '../room-form.mjs';
 import stylesheet from '../styles.css';
@@ -86,7 +87,7 @@ async function serveFile(request, storage, name, publiclyVisible) {
   return reply(requestedRange ? 206 : 200, body, headers);
 }
 
-async function handle(request, env, { requireSessionForMedia = false } = {}) {
+async function handle(request, env, { requireSessionForMedia = false, homeViewInClient = false } = {}) {
   const address = new URL(request.url);
   const { pathname: path, searchParams, search } = address;
   const { method } = request;
@@ -95,7 +96,7 @@ async function handle(request, env, { requireSessionForMedia = false } = {}) {
     return reply(200, method === 'HEAD' ? null : stylesheet, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
   }
   if (method === 'POST' && request.headers.get('Origin') !== env.AF_PUBLIC_ORIGIN) return reply(403);
-  if (method === 'POST' && !['/session/', '/logout/', roomPath].includes(path)) return reply(405, null, { Allow: 'GET, HEAD' });
+  if (method === 'POST' && !['/session/', '/logout/', roomPath, homeViewPath].includes(path)) return reply(405, null, { Allow: 'GET, HEAD' });
   if (!['GET', 'HEAD', 'POST'].includes(method)) return reply(405, null, { Allow: 'GET, HEAD' });
   if (path === '/') return redirect('/account/');
 
@@ -110,6 +111,16 @@ async function handle(request, env, { requireSessionForMedia = false } = {}) {
   const { state, storage } = runtime;
   const profile = await state.currentProfile(cookie);
   if (method === 'POST' && path === '/logout/') return redirect('/login/', await state.signOut(cookie));
+  if (method === 'POST' && path === homeViewPath) {
+    if (!profile) return reply(401);
+    const form = await readForm(request, 96);
+    const value = form?.get('viewedAt');
+    const viewedAt = /^\d{13}$/.test(value || '') ? Number(value) : 0;
+    const now = Date.now();
+    if (viewedAt > now || now - viewedAt >= homeVisitGap) return reply(400);
+    await state.home.record(profile.accountId, viewedAt);
+    return reply(204);
+  }
   if (!profile && (isMedia || isSiteMedia && (!isPublicFont || requireSessionForMedia))) return reply(404);
   if (isPublicFont) return serveFile(request, storage, 'assets' + path, true);
 
@@ -147,6 +158,19 @@ async function handle(request, env, { requireSessionForMedia = false } = {}) {
   if (!profile) return redirect('/login/?' + new URLSearchParams({ next: path === searchPath ? path + search : path }));
   if (page.groups && !page.groups.includes(profile.group)) return markup(request, 403, accessDenied(profile));
   if (page.redirectTo) return redirect(page.redirectTo);
+  if (path === '/account/' && method === 'GET') {
+    const home = await state.home.read(profile.accountId, library).catch(error => {
+      console.warn('Home updates unavailable', error.name);
+    });
+    const body = page.render(profile, searchParams, home);
+    if (!home) return markup(request, 200, body);
+    if (!homeViewInClient) {
+      await state.home.record(profile.accountId, home.now).catch(error => {
+        console.warn('Home view could not be saved', error.name);
+      });
+    }
+    return markup(request, 200, body, { [homeViewHeader]: String(home.now) });
+  }
   if (path !== roomPath) return markup(request, 200, page.render(profile, searchParams));
   if (method === 'POST') {
     const form = await readForm(request, 6144);

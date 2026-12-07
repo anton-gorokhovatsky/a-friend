@@ -1,6 +1,7 @@
 import { benefitsPath, cabinetFooter, cabinetNavigation, externalLinkMark, legacyMembershipPath } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
+import { homeUpdates } from './home-updates.mjs';
 import { roomDateMinimum, roomPath } from './room-form.mjs';
 
 const escape = text => String(text).replace(/[&<>"']/g, char => ({
@@ -652,7 +653,28 @@ function libraryItem(section, item, profile, library) {
   </article>`, { profile });
 }
 
-function accountHome(profile, { librarySections, openingArticleId }) {
+function homeUpdateList(updates) {
+  if (!updates.length) return '';
+  const rows = updates.map(({ section, item, label }) => {
+    const title = section.id === 'press' && item.meta && !item.title.startsWith(item.meta)
+      ? item.meta + ' · ' + item.title : item.title;
+    const date = section.id === 'calendar' ? catalogDate(item.date, dayDate) : '';
+    const offer = section.id === 'benefits' ? partnerOfferCopy(item).benefit : '';
+    const detail = date || offer;
+    return `<li><a class="home-update" href="${escape(itemUrl(section, item))}">
+      <span class="home-update-kind">${label}</span>
+      <span><span class="home-update-title">${publicationText(title)}</span>${detail
+        ? ` <span class="home-update-detail">${publicationText('· ' + detail)}</span>` : ''}</span>
+    </a></li>`;
+  }).join('');
+  return `<section class="home-updates" aria-labelledby="home-updates-title">
+    <header class="home-updates-heading"><h2 id="home-updates-title">Что нового</h2></header>
+    <ul role="list">${rows}</ul>
+  </section>`;
+}
+
+function accountHome(profile, library, home) {
+  const { librarySections, openingArticleId } = library;
   const featured = ['guides', 'benefits', 'news', 'calendar'];
   const sections = new Map(librarySections.map(section => [section.id, section]));
   const itemsIn = id => sections.has(id) ? entriesFor(sections.get(id), profile) : [];
@@ -686,27 +708,10 @@ function accountHome(profile, { librarySections, openingArticleId }) {
     </li>`;
   }).join('');
   const otherSections = librarySections.filter(section => !featured.includes(section.id));
-  const updates = profile.group === 'friend' && sections.has('benefits') ? `
-    <section class="home-updates" aria-labelledby="home-updates-title">
-      <header class="home-updates-heading">
-        <h2 id="home-updates-title">Что нового</h2>
-        <time class="note" datetime="2026-12-06">6 декабря 2026 года</time>
-      </header>
-      <ul role="list">
-        <li>
-          <a class="home-update" href="/account/benefits/#membership-plans-title"
-            aria-labelledby="home-plans" aria-describedby="home-plans-description">
-            <h3 id="home-plans">Планы A–Friend на 2027 год</h3>
-            <p id="home-plans-description">Лекции A–School, фестиваль A–Fest и экскурсии A–Index.</p>
-          </a>
-        </li>
-        <li>
-          <a class="home-update" href="${comparisonPath}">
-            <h3>A–Friend и A–Friend+</h3>
-          </a>
-        </li>
-      </ul>
-    </section>` : '';
+  const subscriptionLinks = profile.group === 'friend' && sections.has('benefits') ? `
+    <li><a href="${benefitsPath}#membership-plans-title">Планы A–Friend на 2027 год</a></li>
+    <li><a href="${comparisonPath}">A–Friend и A–Friend+</a></li>` : '';
+  const updates = homeUpdateList(homeUpdates(library, profile, home));
   return page('Главная', '/account/', `
     <div class="cabinet-home">
       <header class="simple-header account-heading">
@@ -716,7 +721,7 @@ function accountHome(profile, { librarySections, openingArticleId }) {
       ${updates}
       <section class="home-more" aria-labelledby="home-more-title">
         <h2 id="home-more-title">Другие разделы</h2>
-        <ul role="list">${otherSections.map(section =>
+        <ul role="list">${subscriptionLinks}${otherSections.map(section =>
           `<li><a href="${sectionUrl(section)}">${escape(section.title)}</a></li>`).join('')}</ul>
       </section>
     </div>`, { profile });
@@ -777,7 +782,7 @@ export function createPages(library) {
   const news = librarySections.find(section => section.id === 'news');
   const roomPage = (profile, options) => renderRoom(profile, library.room, options);
   const accountPages = new Map([
-    ['/account/', { render: profile => accountHome(profile, library) }],
+    ['/account/', { render: (profile, _params, home) => accountHome(profile, library, home) }],
     ['/account/search/', { render: (profile, params) => accountSearch(profile, params, library) }],
     ['/account/profile/', { render: accountProfile }],
     [legacyMembershipPath, { redirectTo: comparisonPath }],

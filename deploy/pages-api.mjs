@@ -1,4 +1,5 @@
 import { benefitsPath, legacyMembershipPath } from '../navigation.mjs';
+import { homeViewHeader, homeViewPath } from '../home-updates.mjs';
 import { roomPath } from '../room-form.mjs';
 
 export const pagesApiPrefix = '/pages-api';
@@ -21,8 +22,8 @@ function configuredOrigin(value) {
 
 function routesFor(path) {
   const media = mediaPrefixes.some(prefix => path.startsWith(prefix));
-  const readable = media || path === '/account' || path.startsWith('/account/');
-  const writable = [sessionPath, logoutPath, roomPath].includes(path);
+  const readable = media || path === '/account' || (path.startsWith('/account/') && path !== homeViewPath);
+  const writable = [sessionPath, logoutPath, roomPath, homeViewPath].includes(path);
   const methods = readable ? ['GET', 'HEAD'] : [];
   if (writable) methods.push('POST');
   return { media, methods };
@@ -37,7 +38,7 @@ function withCors(response, origin, preflight = false) {
   headers.append('Vary', preflight ? 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers' : 'Origin');
   if (origin) {
     headers.set('Access-Control-Allow-Origin', origin);
-    if (!preflight) headers.set('Access-Control-Expose-Headers', 'Accept-Ranges, Content-Range, Retry-After');
+    if (!preflight) headers.set('Access-Control-Expose-Headers', 'Accept-Ranges, Content-Range, Retry-After, ' + homeViewHeader);
   }
   return new Response(response.body, { status: response.status, headers });
 }
@@ -141,7 +142,8 @@ export async function handlePagesApi(request, env, handle) {
 
   const nativePath = path === legacyMembershipPath ? benefitsPath : path;
   const response = await handle(nativeRequest(request, address, nativePath, token, env.AF_PUBLIC_ORIGIN), env, {
-    requireSessionForMedia: true
+    requireSessionForMedia: true,
+    homeViewInClient: true
   });
   return withCors(pagesResponse(response, address, path, request.method), origin);
 }

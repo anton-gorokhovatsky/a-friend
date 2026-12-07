@@ -1,5 +1,6 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "entries": [{"idx":0,"version":"6","when":1796472000000,"tag":"0000_cabinet","breakpoints":true}]
+  "entries": [{"idx":0,"version":"6","when":1796472000000,"tag":"0000_cabinet","breakpoints":true},
+    {"idx":1,"version":"6","when":1796673600000,"tag":"0001_home_updates","breakpoints":true}]
 }

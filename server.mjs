@@ -7,9 +7,11 @@ import { pipeline } from 'node:stream/promises';
 import { openAuth } from './auth.mjs';
 import { dataDirectory, library, publicAssets, siteAssets, siteAssetAllowed, participantMediaAllowed } from './library.mjs';
 import { createPages, accessDenied, login } from './pages.mjs';
+import { previousHomeView } from './home-updates.mjs';
 import { checkRoomRequest, openRoomRequests, roomPath } from './room-requests.mjs';
 
 const { accountPages, roomPage } = createPages(library);
+const homeViews = new Map();
 const files = new Map([
   ['/styles.css', new URL('./styles.css', import.meta.url)],
   ...Array.from(siteAssets.keys(), route => [route, join(dataDirectory, 'assets', route.slice(1))])
@@ -217,6 +219,12 @@ const server = createServer(async (request, response) => {
       const requests = await roomRequests.list(profile.accountId);
       const saved = requests.find(record => record.id === searchParams.get('request'));
       html(request, response, 200, () => roomPage(profile, { requests, saved }));
+    } else if (path === '/account/' && request.method === 'GET') {
+      const now = Date.now();
+      const previous = previousHomeView(homeViews.get(profile.accountId), now);
+      const body = accountPage.render(profile, searchParams, { previous, now });
+      homeViews.set(profile.accountId, { previous, viewedAt: now });
+      html(request, response, 200, () => body);
     } else if (accountPage) {
       html(request, response, 200, () => accountPage.render(profile, searchParams));
     } else if (asset && (publicAsset || profile && siteAssetAllowed(path, profile))) {
