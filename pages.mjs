@@ -342,7 +342,8 @@ function libraryItem(section, item, profile, library) {
   const videos = (item.videos || []).filter(video => library.participantMediaAllowed(video.asset, profile));
   const actions = [
     item.membershipConfirmation && { href: '/account/membership/', label: 'Показать подписку' },
-    item.source && { href: item.source, label: item.sourceLabel || 'Публикация на сайте A–News' }
+    item.source && { href: item.source, label: item.sourceLabel || 'Публикация на сайте A–News' },
+    ...(item.readingLinks || [])
   ].filter(Boolean);
   return page(item.title, sectionUrl(section), `
   <article class="library-page library-article${guide ? ' guide-original' : ''}">
@@ -464,6 +465,7 @@ function accountSearch(profile, params, { librarySections }) {
       ${matches.map(({ item, section }) => `<li><div>
         <p class="note">${escape(sectionTitle(section))}</p>
         <h2><a href="${escape(itemUrl(section, item))}">${escape(item.title)}</a></h2>
+        ${section.id === 'library' && item.href && item.summary ? `<p>${escape(item.summary)}</p>` : ''}
       </div></li>`).join('')}
     </ul>` : ''}
   </div>`, { profile });

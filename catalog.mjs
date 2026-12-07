@@ -1,3 +1,5 @@
+import { withCatalogSources } from './catalog-sources.mjs';
+
 export const publicAssets = new Set([
   '/media/fonts/times-new-roman-cyr-condensed.woff2',
   '/media/fonts/apercu-condensed-pro-medium.woff2',
@@ -8,7 +10,7 @@ export function createLibrary(catalog) {
   if (catalog.version !== 1 || !Array.isArray(catalog.sections) || !catalog.room?.photo) {
     throw new Error('Invalid A–Friend catalog.');
   }
-  const librarySections = catalog.sections;
+  const librarySections = withCatalogSources(catalog.sections);
   const room = catalog.room;
   const news = librarySections.find(section => section.id === 'news');
   const openingArticleId = catalog.openingArticleId;
