@@ -30,6 +30,8 @@ stickyRegionSizes.observe(footer);
 const accountRoot = '/account/';
 const sessionKey = 'a-friend.session';
 const sessionPattern = /^[a-f0-9]{64}$/;
+const sessionWorkerURL = new URL('session-worker.js', entry);
+const sessionWorker = registerSessionWorker();
 const allowedElements = new Set(
   'a article aside b blockquote br button caption dd details div dl dt em fieldset figcaption figure form h1 h2 h3 h4 h5 h6 header hr i img input label legend li nav ol p section small span strong sub summary sup table tbody td textarea th thead time tr ul video'.split(' ')
 );
@@ -39,11 +41,22 @@ const pressCoverPattern = /^https:\/\/anton-gorokhovatsky\.github\.io\/a-house\/
 const assetPattern = /^\/(?:account\/media\/|media\/|article-media\/)(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.[a-z0-9]+$/i;
 
 let session = '';
+let sessionEndsDuringRestore;
 let navigationRequest;
 let currentRender;
 let observer;
 const assetUrls = new Set();
 const guideDownloads = new WeakMap();
+
+function registerSessionWorker() {
+  if (!navigator.serviceWorker || !globalThis.crypto?.subtle || window !== window.top) return null;
+  navigator.serviceWorker.addEventListener('message', handleSessionWorkerMessage);
+  return navigator.serviceWorker.register(sessionWorkerURL, { updateViaCache: 'none' })
+    .then(() => navigator.serviceWorker.ready)
+    .then(registration => registration.scope === entry.href &&
+      registration.active?.scriptURL === sessionWorkerURL.href ? registration.active : null)
+    .catch(() => null);
+}
 
 function savedSession() {
   try {
@@ -60,7 +73,7 @@ function setSession(token) {
     if (token) sessionStorage.setItem(sessionKey, token);
     else sessionStorage.removeItem(sessionKey);
   } catch {
-    // When storage is disabled, the session is available for this page only.
+    // Keep using the session in this document when storage is disabled.
   }
 }
 
@@ -109,6 +122,84 @@ function request(path, { method = 'GET', body, signal, sessionToken = session } 
   });
 }
 
+async function sessionFingerprint(token) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function handleSessionWorkerMessage({ source, data, ports }) {
+  if (source?.scriptURL !== sessionWorkerURL.href) return;
+  if (data?.type === 'offer-session' && ports.length === 1) {
+    const [port] = ports;
+    port.postMessage(session);
+    port.close();
+  } else if (data?.type === 'session-ended' && typeof data.fingerprint === 'string' &&
+             sessionPattern.test(data.fingerprint)) {
+    sessionEndsDuringRestore?.add(data.fingerprint);
+    if (!session) return;
+    const previous = session;
+    sessionFingerprint(previous).then(fingerprint => {
+      if (session === previous && fingerprint === data.fingerprint) showLogin('Войдите снова, чтобы открыть кабинет.');
+    }).catch(() => {});
+  }
+}
+
+function receiveOnPort(port, timeout) {
+  return new Promise(resolve => {
+    const timer = setTimeout(finish, timeout);
+    function finish(event) {
+      clearTimeout(timer);
+      port.close();
+      resolve(event);
+    }
+    port.onmessage = finish;
+  });
+}
+
+async function connectToSessionTabs() {
+  let timer;
+  try {
+    const deadline = new Promise(resolve => { timer = setTimeout(resolve, 1500); });
+    const worker = await Promise.race([sessionWorker, deadline]);
+    if (!worker) return [];
+    const pair = new MessageChannel();
+    const response = receiveOnPort(pair.port1, 600);
+    worker.postMessage({ type: 'connect-session' }, [pair.port2]);
+    return (await response)?.ports || [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function findSharedSession(ended) {
+  const ports = await connectToSessionTabs();
+  const replies = await Promise.all(ports.map(port => receiveOnPort(port, 600)));
+  const tokens = new Set(replies.map(event => event?.data)
+    .filter(token => typeof token === 'string' && sessionPattern.test(token)));
+  if (!tokens.size) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const checked = await Promise.all(Array.from(tokens, async token => {
+      const fingerprint = await sessionFingerprint(token);
+      if (ended.has(fingerprint)) return null;
+      const response = await request(accountRoot, { method: 'HEAD', sessionToken: token, signal: controller.signal });
+      if (response.status === 401 || ended.has(fingerprint)) return null;
+      if (!response.ok) throw new Error('Session could not be checked');
+      return { token, fingerprint };
+    }));
+    const active = checked.filter(candidate => candidate && !ended.has(candidate.fingerprint));
+    return active.length === 1 ? active[0] : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
 function clearLoginError() {
   loginError.textContent = '';
   loginError.hidden = true;
@@ -134,11 +225,11 @@ function stopRender() {
   assetUrls.clear();
 }
 
-function showLogin(message = '', { keepSession = false } = {}) {
+function showLogin(message = '') {
   navigationRequest?.abort();
   stopRender();
   clearLoginError();
-  if (!keepSession) setSession('');
+  setSession('');
   content.replaceChildren();
   content.hidden = true;
   nav.hidden = true;
@@ -147,6 +238,16 @@ function showLogin(message = '', { keepSession = false } = {}) {
   document.title = 'Вход в A–Friend';
   announce(message);
   login.querySelector('h1').focus();
+}
+
+function endLocalSession(message) {
+  const previous = session;
+  showLogin(message);
+  if (sessionWorker && previous) {
+    Promise.all([sessionWorker, sessionFingerprint(previous)]).then(([worker, fingerprint]) => {
+      worker?.postMessage({ type: 'end-session', fingerprint });
+    }).catch(() => {});
+  }
 }
 
 function linkToAccount(element, route) {
@@ -420,7 +521,7 @@ async function navigate(route, { push = false, previous, trigger, savedDraft = f
     const response = await request(route, { signal: controller.signal });
     if (controller.signal.aborted) return;
     if (response.status === 401) {
-      showLogin('Войдите снова, чтобы открыть кабинет.');
+      endLocalSession('Войдите снова, чтобы открыть кабинет.');
     } else if (response.status === 404 && !savedDraft) {
       shellError('Страница не найдена', route);
     } else {
@@ -503,7 +604,7 @@ signIn.addEventListener('submit', async event => {
 signOut.addEventListener('click', () => {
   const previous = session;
   history.replaceState(null, '', entry.href);
-  showLogin();
+  endLocalSession();
   request('/logout/', { method: 'POST', sessionToken: previous }).catch(() => {});
 });
 
@@ -535,7 +636,7 @@ content.addEventListener('submit', async event => {
   try {
     const response = await request(form.dataset.form, { method: 'POST', body: fields, signal: controller.signal });
     if (controller.signal.aborted) return;
-    if (response.status === 401) return showLogin('Войдите снова, чтобы сохранить запрос.');
+    if (response.status === 401) return endLocalSession('Войдите снова, чтобы сохранить запрос.');
     if (response.status === 422) {
       const html = await response.text();
       if (!controller.signal.aborted && !navigationRequest) showCabinet(html, form.dataset.form);
@@ -570,9 +671,23 @@ window.addEventListener('popstate', event => navigate(requestedRoute(), { previo
 login.querySelector('h1').tabIndex = -1;
 for (const control of signIn.elements) control.disabled = false;
 
-session = savedSession();
-if (session) {
+async function restoreCabinet() {
+  let token = savedSession();
+  if (!token && !sessionWorker) return;
   login.hidden = true;
   announce('Открываю кабинет…');
-  navigate(requestedRoute());
+  if (!token) {
+    const ended = sessionEndsDuringRestore = new Set();
+    const shared = await findSharedSession(ended);
+    sessionEndsDuringRestore = undefined;
+    if (shared && !ended.has(shared.fingerprint)) token = shared.token;
+  }
+  if (token) {
+    setSession(token);
+    navigate(requestedRoute());
+  } else {
+    showLogin();
+  }
 }
+
+restoreCabinet();
