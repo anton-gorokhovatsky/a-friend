@@ -229,7 +229,7 @@ function newsMetadata(item, published = catalogDate(item.date)) {
   return `<p class="note news-meta">${[date, rubric].filter(Boolean).join(' ')}</p>`;
 }
 
-function newsCard(section, item, { published, lead = false, metaFirst = false } = {}) {
+function newsCard(section, item, { published, lead = false } = {}) {
   const rubric = item.meta;
   const rubricPrefix = rubric + ':';
   const subject = rubric && item.title.startsWith(rubricPrefix)
@@ -243,7 +243,7 @@ function newsCard(section, item, { published, lead = false, metaFirst = false } 
     : headingId ? `aria-labelledby="${headingId}"` : '';
   const photo = item.photo ? `<figure class="news-photo">${picture(item.photo, { eager: lead, thumbnail: true })}</figure>` : '';
   const copy = `<div class="news-copy">
-    ${metaFirst ? metadata + heading : heading + metadata}
+    ${heading}${metadata}
     ${lead && item.summary ? `<p class="news-dek">${publicationText(item.summary)}</p>` : ''}
   </div>`;
   return `<a class="news-card${lead ? ' news-lead' : ''}" href="${escape(itemUrl(section, item))}" ${linkName}>
@@ -288,12 +288,12 @@ function newsSection(section, profile, library, mode = newsModes[0]) {
   if (articles.length) {
     if (mode.id === 'by-date') content = newsTimeline(section, articles);
     else if (mode.id === 'grid') content = `<ul class="news-grid" role="list">${articles.map(article =>
-      `<li>${newsCard(section, article, { metaFirst: true })}</li>`).join('')}</ul>`;
+      `<li>${newsCard(section, article)}</li>`).join('')}</ul>`;
     else content = newsFocus(section, articles, library.openingArticleId);
   }
   return page('A–News', newsPath, `
     <div class="library-page news-page">
-      <header class="library-heading">
+      <header class="library-heading catalog-heading">
         <h1>A–News</h1>
         <p class="intro">${escape(section.description)}</p>
       </header>
@@ -444,6 +444,8 @@ function partnerOffers(section, items) {
 
 function librarySection(section, profile, library) {
   const benefits = section.id === 'benefits';
+  const calendar = section.id === 'calendar';
+  const catalogHeading = calendar || section.id === 'guides' ? ' catalog-heading' : '';
   const compareMembership = benefits && profile.group === 'friend';
   const items = entriesFor(section, profile);
   const title = sectionTitle(section);
@@ -454,7 +456,7 @@ function librarySection(section, profile, library) {
     listing = curatorialList(section, items, profile, library);
   } else if (section.id === 'press') {
     listing = pressList(section, items, profile, library);
-  } else if (section.id === 'calendar') {
+  } else if (calendar) {
     const current = items.filter(item => !item.archived);
     const archived = items.filter(item => item.archived);
     if (!current.some(item => item.summary !== 'Запись через афишу недоступна.')) {
@@ -486,8 +488,8 @@ function librarySection(section, profile, library) {
     listing = libraryList(section, profile);
   }
   return page(title, sectionUrl(section), `
-  <div class="library-page">
-    <header class="${benefits ? 'benefits-heading' : 'library-heading'}">
+  <div class="library-page${calendar ? ' calendar-page' : ''}">
+    <header class="${benefits ? 'benefits-heading' : 'library-heading'}${catalogHeading}">
       <h1>${escape(title)}</h1>
       ${intro ? `<p class="intro">${publicationText(intro)}</p>` : ''}
     </header>
@@ -633,8 +635,10 @@ function libraryItem(section, item, profile, library) {
   const readingActions = actions.length ? `<ul class="${actionsAbovePhoto ? '' : 'issue-end '}library-actions" role="list">
     ${actions.map(action => `<li><a href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
   </ul>` : '';
+  const archiveEvent = section.id === 'calendar' && item.archived;
+  const articleClass = news ? ' news-article' : archiveEvent ? ' calendar-event-archive' : '';
   return page(item.title, sectionUrl(section), `
-  <article class="library-page library-article">
+  <article class="library-page library-article${articleClass}">
     <a class="guide-back" href="${sectionUrl(section)}">${escape(sectionTitle(section))}</a>
     <header class="library-heading">
       ${metadata}

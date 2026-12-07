@@ -377,7 +377,8 @@ figcaption { margin-top: .55rem; }
   font-family: var(--label);
 }
 
-.guide-header .intro { max-inline-size: 55ch; }
+.guide-header .intro,
+.news-article .library-heading .intro { max-inline-size: 55ch; }
 
 .guide-body {
   max-inline-size: 39rem;
@@ -509,6 +510,12 @@ figcaption { margin-top: .55rem; }
 
 .library-page { margin-top: var(--page-entry); }
 .library-heading .intro { margin-block-start: var(--space-cluster); }
+.catalog-heading .intro,
+.guide-header .intro,
+.calendar-event-archive .library-heading .intro {
+  color: var(--quiet);
+  font-size: var(--type-body);
+}
 .library-heading .note { margin-block-end: var(--space-tight); }
 .library-empty { margin-block-start: var(--space-row); color: var(--quiet); }
 .library-related { margin-block-start: var(--chapter); }
@@ -561,29 +568,31 @@ figcaption { margin-top: .55rem; }
 
 .membership-upgrade .note { max-inline-size: 42ch; }
 .membership-upgrade .action { justify-self: start; }
-.membership-levels, .calendar-archive { margin-block-start: var(--chapter); }
+.membership-levels { margin-block-start: var(--chapter); }
+.calendar-archive { margin-block-start: var(--group); }
 
 .benefits-heading h1 { font-size: var(--type-title); }
 .benefits-partners { margin-block-start: var(--space-row); }
 .benefits-partners > h2,
 .benefits-services > h2,
-.offer-terms > h2 {
+.offer-terms > h2,
+.home-updates-heading > h2,
+.home-more > h2,
+.calendar-archive > h2 {
   font: normal var(--type-body)/var(--leading-label) var(--label);
 }
 
 .benefits-partners > h2,
-.benefits-services > h2 { color: var(--quiet); }
+.benefits-services > h2,
+.home-updates-heading > h2,
+.home-more > h2,
+.calendar-archive > h2 { color: var(--quiet); }
 
 .benefits-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: var(--group) var(--column-gap);
   margin-block-start: var(--space-cluster);
-}
-
-.benefit-card .publication-title,
-.benefits-services .publication-title {
-  font: normal var(--type-lead)/var(--leading-story) var(--reading);
 }
 
 .benefits-summary {
@@ -786,6 +795,16 @@ figcaption { margin-top: .55rem; }
   text-wrap: pretty;
 }
 
+.benefit-card .publication-title,
+.benefits-services .publication-title,
+.home-tile-title,
+.home-update h3,
+.guide-catalog h2,
+.news-grid .news-card h2,
+.calendar-page .library-entries :is(h2, h3) {
+  font: normal var(--type-lead)/var(--leading-story) var(--reading);
+}
+
 .library-entries :is(h2, h3) a::after {
   position: absolute;
   inset: 0;
@@ -811,7 +830,13 @@ figcaption { margin-top: .55rem; }
   object-position: left top;
 }
 
+.calendar-page .library-entries { max-inline-size: 46rem; }
+.calendar-page .library-entries :is(h2, h3) { text-wrap: balance; }
+.calendar-archive .library-entries { margin-block-start: var(--space-cluster); }
+.calendar-archive .library-entries h3 + p { color: var(--quiet); }
+
 .guide-catalog { max-inline-size: none; }
+.guide-catalog > li { align-content: start; }
 
 .guide-catalog .library-entry-with-photo > img {
   inline-size: 100%;
@@ -826,7 +851,17 @@ figcaption { margin-top: .55rem; }
   object-position: center 80%;
 }
 
-.guide-catalog h2 + p:not(.note) { font-size: .95em; line-height: 1.4; }
+.guide-catalog h2 + p:not(.note) {
+  color: var(--quiet);
+  font-size: .95em;
+  line-height: 1.4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guide-catalog .library-entry-with-photo:not(:hover, :focus-within) h2 a {
+    text-decoration-line: none;
+  }
+}
 .guide-catalog .note { margin-block: var(--space-tight) 0; }
 
 @container library-list (max-width: 15rem) {
@@ -1279,10 +1314,7 @@ figcaption { margin-top: .55rem; }
 .home-tile[href$="/guides/"] img { object-position: center 61%; }
 .home-tile[href$="/news/"] img { object-position: center 62%; }
 
-.home-tile-title {
-  margin-block-start: var(--space-cluster);
-  font: normal var(--type-story)/var(--leading-story) var(--display);
-}
+.home-tile-title { margin-block-start: var(--space-cluster); }
 
 .home-tile-note {
   margin-block-start: .23rem;
@@ -1291,6 +1323,13 @@ figcaption { margin-top: .55rem; }
 }
 
 .home-tile:focus-visible .home-tile-title { text-decoration: underline; }
+
+@media (hover: none) {
+  .home-tile-title {
+    text-decoration: underline;
+    text-decoration-color: var(--link-underline-color);
+  }
+}
 
 @media (hover: hover) and (pointer: fine) {
   .home-tile:hover .home-tile-title { text-decoration: underline; }
@@ -1303,7 +1342,7 @@ figcaption { margin-top: .55rem; }
 
 .home-updates-heading .note {
   display: block;
-  margin-block-start: .4rem;
+  margin-block-start: var(--space-tight);
 }
 
 .cabinet-home .home-updates ul {
@@ -1320,7 +1359,6 @@ figcaption { margin-top: .55rem; }
 
 .home-update h3 {
   margin: 0;
-  font: normal var(--type-story)/var(--leading-story) var(--display);
   text-decoration: underline;
   text-decoration-color: var(--link-underline-color);
   text-decoration-thickness: 1px;
@@ -1337,6 +1375,7 @@ figcaption { margin-top: .55rem; }
 .home-update p {
   margin-block-start: var(--space-tight);
   max-inline-size: 48ch;
+  color: var(--quiet);
 }
 
 .home-more a {
