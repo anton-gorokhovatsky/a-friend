@@ -552,7 +552,6 @@ figcaption { margin-top: .55rem; }
   margin-block-start: .75rem;
 }
 
-.membership-comparison .action { margin-block-start: .85rem; }
 .subscription-page .offer-actions { margin-block-start: var(--group); }
 
 .membership-plan-list {

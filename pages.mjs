@@ -10,7 +10,6 @@ const paragraphs = texts => texts.map(text => `<p>${escape(text)}</p>`).join('\n
 
 const subscriptionPath = '/account/membership/';
 const clubUrl = 'https://ahouseproject.com/club';
-const festivalCardsUrl = 'https://web.archive.org/web/20260609233857id_/https://aindexproject.com/festival/#loyalty';
 const appPresentationUrl = 'https://s3.regru.cloud/aindex-media/uploads/2026/05/a-house-app.pdf';
 
 function picture(photo, { eager = false, thumbnail = false } = {}) {
@@ -364,7 +363,6 @@ function membershipComparison() {
         <li>Приглашение на летний предпоказ нового Дома</li>
       </ul>
       <p class="note">Условия карты A–Fest 2026. Порядок перехода на Plus сейчас не опубликован на сайте A–House.</p>
-      <a class="action" href="${festivalCardsUrl}">Открыть архив карты A–Fest 2026</a>
     </section>
   </div>`;
 }
