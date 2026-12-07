@@ -1,4 +1,5 @@
 import { cabinetFooter, cabinetNavigation } from '../navigation.mjs';
+import { createHash } from 'node:crypto';
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,17 @@ if (service.href !== service.origin + '/' ||
   throw new Error('AF_PAGES_API_ORIGIN must be the cabinet HTTPS origin.');
 }
 
+const sharedStyles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+const stylesheets = [
+  ['styles.css', sharedStyles.replaceAll('url("/media/', 'url("./media/')],
+  ['member.css', await readFile(new URL('member.css', assets))],
+  ['guide-reader.css', await readFile(new URL('guide-reader.css', assets))]
+];
+const stylesheetLinks = stylesheets.map(([name, content]) => {
+  const version = createHash('sha256').update(content).digest('hex');
+  return `<link rel="stylesheet" href="${base}${name}?v=${version}">`;
+}).join('\n  ');
+
 const html = `<!doctype html>
 <html lang="ru">
 <head>
@@ -23,9 +35,7 @@ const html = `<!doctype html>
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self' blob: data:; connect-src 'self' ${service.origin}; img-src 'self' blob: data:; media-src blob:; base-uri 'none'; form-action 'none'">
   <title>Вход в A–Friend</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="${base}styles.css">
-  <link rel="stylesheet" href="${base}member.css">
-  <link rel="stylesheet" href="${base}guide-reader.css">
+  ${stylesheetLinks}
   <script type="module" src="${base}member.js"></script>
 </head>
 <body class="member-site">
@@ -85,9 +95,10 @@ for (const name of entries) {
   await writeFile(path, html);
 }
 await copyFile(new URL('member.mjs', assets), join(output, 'member.js'));
-await copyFile(new URL('member.css', assets), join(output, 'member.css'));
 await copyFile(new URL('guide-reader.mjs', assets), join(output, 'guide-reader.js'));
-await copyFile(new URL('guide-reader.css', assets), join(output, 'guide-reader.css'));
+for (const [name, content] of stylesheets) {
+  await writeFile(join(output, name), content);
+}
 const pdfjs = new URL('../node_modules/pdfjs-dist/', import.meta.url);
 const pdfOutput = join(output, 'pdfjs');
 await mkdir(pdfOutput);
@@ -105,8 +116,6 @@ for (const [source, destination] of [
 ]) {
   await cp(new URL(source, pdfjs), join(pdfOutput, destination), { recursive: true });
 }
-const stylesheet = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
-await writeFile(join(output, 'styles.css'), stylesheet.replaceAll('url("/media/', 'url("./media/'));
 const fontDirectory = join(output, 'media', 'fonts');
 await mkdir(fontDirectory, { recursive: true });
 for (const font of ['apercu-condensed-pro-medium.woff2', 'apercu-pro-regular.woff2', 'times-new-roman-cyr-condensed.woff2']) {

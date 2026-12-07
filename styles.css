@@ -831,14 +831,25 @@ figcaption { margin-top: .55rem; }
 .news-focus-list > li:first-child { margin-block-end: var(--space-row); }
 .news-focus-list > li:not(:first-child) { max-inline-size: 61rem; }
 
-.news-focus-list .news-card:not(.news-lead):has(.news-photo),
-.news-day-items .news-card:has(.news-photo) {
-  grid-template-columns: minmax(0, min(7rem, 30%)) minmax(0, 1fr);
+/* In the reading lists, the cover carries more visual weight than the headline. */
+:is(.news-focus-list, .news-day-items) .news-card:not(.news-lead) {
+  column-gap: var(--space-row);
+}
+
+:is(.news-focus-list, .news-day-items) .news-card:not(.news-lead):has(.news-photo) {
+  grid-template-columns: minmax(0, min(15rem, 43%)) minmax(0, 1fr);
+}
+
+:is(.news-focus-list, .news-day-items) .news-card:not(.news-lead) h2 {
+  font: normal var(--type-body)/1.32 var(--reading);
 }
 
 .news-timeline { gap: var(--chapter); max-inline-size: 61rem; }
 .news-day { display: grid; align-items: start; gap: var(--space-cluster) var(--space-row); }
-.news-day-title { color: var(--ink); }
+.news-day-title {
+  color: var(--ink);
+  font-size: var(--type-lead);
+}
 .news-day-items { gap: var(--space-row); }
 
 .news-grid {
@@ -850,17 +861,20 @@ figcaption { margin-top: .55rem; }
 .news-grid:has(> li:only-child) { max-inline-size: 32rem; }
 
 @container (max-width: 15rem) {
-  .news-focus-list .news-card:not(.news-lead):has(.news-photo),
-  .news-day-items .news-card:has(.news-photo) {
+  :is(.news-focus-list, .news-day-items) .news-card:not(.news-lead):has(.news-photo) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .news-focus-list .news-card:not(.news-lead) .news-photo,
-  .news-day-items .news-photo { max-inline-size: 7rem; }
+  :is(.news-focus-list, .news-day-items) .news-card:not(.news-lead) h2 { hyphens: none; }
 }
 
 @media (min-width: 42rem) {
   .news-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
-  .news-day { grid-template-columns: minmax(8rem, 20%) minmax(0, 1fr); }
+  .news-day { grid-template-columns: minmax(10rem, 20%) minmax(0, 1fr); }
+  .news-day-title {
+    position: sticky;
+    inset-block-start: calc(var(--member-nav-height, 0px) + var(--space-cluster));
+  }
+  .news-day-items :is(.news-meta time, .news-meta:has(> time:only-child)) { display: none; }
 }
 
 @media (min-width: 52rem) {

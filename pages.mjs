@@ -143,14 +143,17 @@ const fullDate = new Intl.DateTimeFormat('ru', {
 const monthDate = new Intl.DateTimeFormat('ru', {
   month: 'long', year: 'numeric', timeZone: 'UTC'
 });
+const dayDate = new Intl.DateTimeFormat('ru', {
+  day: 'numeric', month: 'long', timeZone: 'UTC'
+});
 
-function catalogDate(value) {
+function catalogDate(value, formatter = fullDate) {
   if (!/^\d{4}-\d{2}(?:-\d{2})?$/.test(value || '')) return '';
   const monthOnly = value.length === 7;
   const isoDay = monthOnly ? value + '-01' : value;
   const date = new Date(isoDay + 'T00:00:00Z');
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDay) return '';
-  return (monthOnly ? monthDate : fullDate).format(date);
+  return (monthOnly ? monthDate : formatter).format(date);
 }
 
 function itemMetadata(item) {
@@ -219,29 +222,28 @@ const newsModes = [
 ];
 const focusHighlights = ['bilbao', 'badaevsky-design', 'vyksa-residency'];
 
-function newsMetadata(item, showDate = true) {
-  const published = showDate && catalogDate(item.date);
+function newsMetadata(item, published = catalogDate(item.date)) {
   if (!published && !item.meta) return '';
   const date = published ? `<time datetime="${escape(item.date)}">${escape(published)}</time>` : '';
   const rubric = item.meta ? `<span>${escape(item.meta)}</span>` : '';
   return `<p class="note news-meta">${[date, rubric].filter(Boolean).join(' ')}</p>`;
 }
 
-function newsCard(section, item, { showDate = true, lead = false } = {}) {
+function newsCard(section, item, { published, lead = false, metaFirst = false } = {}) {
   const rubric = item.meta;
   const rubricPrefix = rubric + ':';
   const subject = rubric && item.title.startsWith(rubricPrefix)
     ? item.title.slice(rubricPrefix.length).trimStart()
     : '';
   const headline = subject ? subject.charAt(0).toLocaleUpperCase('ru') + subject.slice(1) : item.title;
-  const metadata = newsMetadata(item, showDate);
+  const metadata = newsMetadata(item, published);
   const headingId = item.id ? `news-title-${escape(item.id)}` : '';
   const heading = `<h2${headingId ? ` id="${headingId}"` : ''}>${publicationText(headline)}</h2>`;
   const linkName = subject ? `aria-label="${escape(item.title)}"`
     : headingId ? `aria-labelledby="${headingId}"` : '';
   const photo = item.photo ? `<figure class="news-photo">${picture(item.photo, { eager: lead, thumbnail: true })}</figure>` : '';
   const copy = `<div class="news-copy">
-    ${lead ? heading + metadata : metadata + heading}
+    ${metaFirst ? metadata + heading : heading + metadata}
     ${lead && item.summary ? `<p class="news-dek">${publicationText(item.summary)}</p>` : ''}
   </div>`;
   return `<a class="news-card${lead ? ' news-lead' : ''}" href="${escape(itemUrl(section, item))}" ${linkName}>
@@ -259,10 +261,11 @@ function newsTimeline(section, articles) {
   return `<div class="news-timeline">${Array.from(days, ([date, group]) => {
     const dayId = 'news-day-' + (date || 'undated');
     const label = date ? `<time datetime="${escape(date)}">${escape(catalogDate(date))}</time>` : 'Дата не указана';
+    const shortDate = group.length > 1 ? catalogDate(date, dayDate) : '';
     return `<section class="news-day" aria-labelledby="${dayId}">
       <p class="note news-day-title" id="${dayId}">${label}</p>
-      <ul class="news-day-items" role="list">${group.map(article => `<li>${newsCard(section, article, {
-        showDate: false
+      <ul class="news-day-items" role="list">${group.map((article, index) => `<li>${newsCard(section, article, {
+        published: index ? shortDate : ''
       })}</li>`).join('')}</ul>
     </section>`;
   }).join('')}</div>`;
@@ -285,7 +288,7 @@ function newsSection(section, profile, library, mode = newsModes[0]) {
   if (articles.length) {
     if (mode.id === 'by-date') content = newsTimeline(section, articles);
     else if (mode.id === 'grid') content = `<ul class="news-grid" role="list">${articles.map(article =>
-      `<li>${newsCard(section, article)}</li>`).join('')}</ul>`;
+      `<li>${newsCard(section, article, { metaFirst: true })}</li>`).join('')}</ul>`;
     else content = newsFocus(section, articles, library.openingArticleId);
   }
   return page('A–News', newsPath, `
