@@ -162,7 +162,6 @@ function itemMetadata(item) {
 function libraryList(section, profile, titleTag = 'h2', items = entriesFor(section, profile)) {
   const available = items.filter(item => itemUrl(section, item));
   if (!available.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет материалов.')}</p>`;
-  if (section.id === 'news') available.sort((left, right) => (right.date || '').localeCompare(left.date || ''));
   return `<ul class="library-entries" role="list">
     ${available.map(item => {
       const href = itemUrl(section, item);
@@ -172,7 +171,7 @@ function libraryList(section, profile, titleTag = 'h2', items = entriesFor(secti
       const title = `<a href="${escape(href)}">${escape(item.title)}</a>`;
       const heading = `<${titleTag}>${title}</${titleTag}>`;
       const note = meta ? `<p class="note">${escape(meta)}</p>` : '';
-      const summary = section.id === 'benefits' ? item.paragraphs?.[0]?.split('. ', 1)[0] : item.summary;
+      const summary = item.summary;
       return `<li${item.photo ? ' class="library-entry-with-photo"' : ''}>
         ${item.photo ? picture(item.photo, { thumbnail: true }) : ''}
         <div>
@@ -212,6 +211,100 @@ function publicationCards(section, items, listClass, titleTag, { accessLabel } =
       </a></li>`;
     }).join('')}
   </ul>`;
+}
+
+const newsPath = '/account/news/';
+const newsModes = [
+  { id: 'focus', path: newsPath, title: 'В фокусе' },
+  { id: 'by-date', path: newsPath + 'by-date/', title: 'По дате' },
+  { id: 'grid', path: newsPath + 'grid/', title: 'Плитка' }
+];
+const suggestedNews = ['bilbao', 'badaevsky-design', 'vyksa-residency'];
+
+function newsCard(section, item, { titleTag = 'h2', showDate = true, showSummary = false, lead = false } = {}) {
+  const published = showDate && catalogDate(item.date);
+  const metadata = [
+    published ? `<time datetime="${escape(item.date)}">${escape(published)}</time>` : '',
+    item.meta && !item.title.startsWith(item.meta + ':') ? escape(item.meta) : ''
+  ].filter(Boolean).join(' · ');
+  const headingId = item.id ? `news-title-${escape(item.id)}` : '';
+  return `<a class="news-card${lead ? ' news-lead' : ''}" href="${escape(itemUrl(section, item))}"
+    ${headingId ? `aria-labelledby="${headingId}"` : ''}>
+    ${item.photo ? `<figure class="news-photo">${picture(item.photo, { eager: lead, thumbnail: true })}</figure>` : ''}
+    <div class="news-copy">
+      ${metadata ? `<p class="note">${metadata}</p>` : ''}
+      <${titleTag}${headingId ? ` id="${headingId}"` : ''}>${publicationText(item.title)}</${titleTag}>
+      ${showSummary && item.summary ? `<p class="news-dek">${escape(item.summary)}</p>` : ''}
+    </div>
+  </a>`;
+}
+
+function newsTimeline(section, articles) {
+  const days = new Map();
+  for (const article of articles) {
+    const date = catalogDate(article.date) ? article.date : '';
+    if (!days.has(date)) days.set(date, []);
+    days.get(date).push(article);
+  }
+  return `<div class="news-timeline">${Array.from(days, ([date, group]) => {
+    const dayId = 'news-day-' + (date || 'undated');
+    const label = date ? `<time datetime="${escape(date)}">${escape(catalogDate(date))}</time>` : 'Дата не указана';
+    return `<section class="news-day" aria-labelledby="${dayId}">
+      <p class="note news-day-title" id="${dayId}">${label}</p>
+      <ul class="news-day-items" role="list">${group.map(article => `<li>${newsCard(section, article, {
+        showDate: false
+      })}</li>`).join('')}</ul>
+    </section>`;
+  }).join('')}</div>`;
+}
+
+function newsFocus(section, articles, openingArticleId) {
+  const lead = articles.find(item => item.id === openingArticleId) || articles[0];
+  const recommendations = suggestedNews.map(id => articles.find(item => item.id === id))
+    .filter(item => item && item !== lead);
+  const selected = new Set([lead, ...recommendations]);
+  const recent = articles.filter(item => !selected.has(item)).slice(0, 3);
+  return `<div class="news-focus${recommendations.length ? ' news-focus-with-picks' : ''}">
+    <article>${newsCard(section, lead, { showSummary: true, lead: true })}</article>
+    ${recommendations.length ? `<section class="news-picks" aria-labelledby="news-picks-title">
+      <h2 id="news-picks-title">Рекомендуем</h2>
+      <ul class="news-pick-list" role="list">${recommendations.map(article => `<li>${newsCard(section, article, {
+        titleTag: 'h3', showDate: false
+      })}</li>`).join('')}</ul>
+    </section>` : ''}
+  </div>
+  ${recent.length ? `<section class="news-more" aria-labelledby="news-more-title">
+    <header class="news-more-heading">
+      <h2 id="news-more-title">Ещё в A–News</h2>
+      <a href="${newsModes[1].path}">Все публикации по дате</a>
+    </header>
+    <ul class="news-grid" role="list">${recent.map(article => `<li>${newsCard(section, article, {
+      titleTag: 'h3'
+    })}</li>`).join('')}</ul>
+  </section>` : ''}`;
+}
+
+function newsSection(section, profile, library, mode = newsModes[0]) {
+  const articles = entriesFor(section, profile).filter(item => itemUrl(section, item))
+    .sort((left, right) => (right.date || '').localeCompare(left.date || ''));
+  let content = '<p class="library-empty">Здесь пока нет публикаций.</p>';
+  if (articles.length) {
+    if (mode.id === 'by-date') content = newsTimeline(section, articles);
+    else if (mode.id === 'grid') content = `<ul class="news-grid" role="list">${articles.map(article =>
+      `<li>${newsCard(section, article)}</li>`).join('')}</ul>`;
+    else content = newsFocus(section, articles, library.openingArticleId);
+  }
+  return page('A–News', newsPath, `
+    <div class="library-page news-page">
+      <header class="library-heading">
+        <h1>A–News</h1>
+        <p class="intro">${escape(section.description)}</p>
+      </header>
+      <nav class="news-modes" aria-label="Вид A–News">
+        <ul role="list">${newsModes.map(view => `<li><a href="${view.path}"${mode === view ? ' aria-current="page"' : ''}>${view.title}</a></li>`).join('')}</ul>
+      </nav>
+      ${content}
+    </div>`, { profile });
 }
 
 function curatorialList(section, items, profile, library) {
@@ -320,6 +413,29 @@ function membershipPlans() {
   </section>`;
 }
 
+function partnerOfferCopy(item) {
+  const [opening, ...otherTerms] = item.paragraphs || [];
+  const [benefit, ...instructions] = (opening || item.summary || '')
+    .split(/(?<=\.)\s+(?=Для\s+получения\s+скидки(?:\s|$))/u);
+  return { benefit, terms: [...instructions, ...otherTerms] };
+}
+
+function partnerOffers(section, items) {
+  const offers = items.filter(item => itemUrl(section, item));
+  if (!offers.length) return `<p class="library-empty">${escape(section.empty || 'Здесь пока нет предложений.')}</p>`;
+  return `<ul class="benefits-list" role="list">
+    ${offers.map((item, index) => {
+      const { benefit } = partnerOfferCopy(item);
+      const titleId = escape('benefit-' + (item.id || index));
+      const summaryId = titleId + '-summary';
+      return `<li><a class="publication-card" href="${escape(itemUrl(section, item))}" aria-labelledby="${titleId}"${benefit ? ` aria-describedby="${summaryId}"` : ''}>
+        <h3 class="publication-title" id="${titleId}">${escape(item.title)}</h3>
+        ${benefit ? `<p class="benefits-summary" id="${summaryId}">${escape(benefit)}</p>` : ''}
+      </a></li>`;
+    }).join('')}
+  </ul>`;
+}
+
 function librarySection(section, profile, library) {
   const benefits = section.id === 'benefits';
   const compareMembership = benefits && profile.group === 'friend';
@@ -346,7 +462,7 @@ function librarySection(section, profile, library) {
   } else if (benefits) {
     listing = `<section class="benefits-partners" aria-labelledby="benefits-partners">
       <h2 id="benefits-partners">Предложения партнёров</h2>
-      ${libraryList(section, profile, 'h3')}
+      ${partnerOffers(section, items)}
     </section>
     <section class="library-related" aria-labelledby="house-services">
       <h2 id="house-services">В Доме A–House</h2>
@@ -363,7 +479,7 @@ function librarySection(section, profile, library) {
   }
   return page(title, sectionUrl(section), `
   <div class="library-page">
-    <header class="library-heading">
+    <header class="${benefits ? 'benefits-heading' : 'library-heading'}">
       <h1>${escape(title)}</h1>
       ${intro ? `<p class="intro">${escape(intro)}</p>` : ''}
     </header>
@@ -441,8 +557,34 @@ function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, error
   </div>`, { profile });
 }
 
+function partnerOffer(section, item, profile) {
+  const back = sectionUrl(section);
+  const { benefit, terms } = partnerOfferCopy(item);
+  const actions = [
+    item.membershipConfirmation && { href: '/account/membership/', label: 'Показать подписку', primary: true },
+    item.source && { href: item.source, label: item.sourceLabel || 'Сайт партнёра' },
+    ...(item.readingLinks || [])
+  ].filter(Boolean);
+  return page(item.title, back, `
+  <article class="library-page offer-page">
+    <a class="guide-back" href="${back}">${escape(sectionTitle(section))}</a>
+    <header class="offer-heading">
+      <h1>${escape(item.title)}</h1>
+      ${benefit ? `<p>${escape(benefit)}</p>` : ''}
+    </header>
+    ${terms.length ? `<section class="offer-terms" aria-labelledby="offer-terms">
+      <h2 id="offer-terms">Условия</h2>
+      ${paragraphs(terms)}
+    </section>` : ''}
+    ${actions.length ? `<ul class="offer-actions" role="list">
+      ${actions.map(action => `<li><a${action.primary ? ' class="action"' : ''} href="${escape(action.href)}">${escape(action.label)}</a></li>`).join('')}
+    </ul>` : ''}
+  </article>`, { profile });
+}
+
 function libraryItem(section, item, profile, library) {
   if (section.id === 'guides') return readGuide(item, profile, library);
+  if (section.id === 'benefits') return partnerOffer(section, item, profile);
   const meta = itemMetadata(item);
   const press = section.id === 'press';
   const documents = documentLinks(item, profile, library, press ? 'Скачать выпуск' : undefined);
@@ -616,6 +758,7 @@ function calendarFavorites(profile) {
 
 export function createPages(library) {
   const { librarySections } = library;
+  const news = librarySections.find(section => section.id === 'news');
   const roomPage = (profile, options) => renderRoom(profile, library.room, options);
   const accountPages = new Map([
     ['/account/', { render: profile => accountHome(profile, library) }],
@@ -624,7 +767,9 @@ export function createPages(library) {
     ['/account/membership/', { render: membershipConfirmation }],
     [roomPath, { render: roomPage }],
     ['/account/calendar/favorites/', { render: calendarFavorites }],
-    ...librarySections.map(section => [sectionUrl(section), { render: profile => librarySection(section, profile, library) }]),
+    ...librarySections.filter(section => section !== news)
+      .map(section => [sectionUrl(section), { render: profile => librarySection(section, profile, library) }]),
+    ...(news ? newsModes.map(mode => [mode.path, { render: profile => newsSection(news, profile, library, mode) }]) : []),
     ...librarySections.flatMap(section => section.items
       .filter(item => item.id)
       .map(item => [itemUrl(section, item), {

@@ -1,7 +1,7 @@
 .guide-reader {
   min-inline-size: 0;
   inline-size: min(100%, 41rem, 58svh);
-  margin-block: .4rem var(--member-entry-space, 1.25rem);
+  margin-block: .4rem var(--page-entry);
 }
 
 .guide-reader-toolbar {

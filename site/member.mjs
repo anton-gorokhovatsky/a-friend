@@ -15,11 +15,17 @@ const nav = document.querySelector('.member-nav');
 const navLinks = Array.from(nav.querySelectorAll('a'));
 const signOut = document.querySelector('.member-signout');
 
-function sizeNavigation() {
-  document.documentElement.style.setProperty('--member-nav-height', nav.offsetHeight + 'px');
+const footer = document.querySelector('.member-site > footer');
+
+function sizeStickyRegions() {
+  const pageStyle = document.documentElement.style;
+  pageStyle.setProperty('--member-nav-height', nav.offsetHeight + 'px');
+  pageStyle.setProperty('--member-footer-height', footer.offsetHeight + 'px');
 }
 
-new ResizeObserver(sizeNavigation).observe(nav);
+const stickyRegionSizes = new ResizeObserver(sizeStickyRegions);
+stickyRegionSizes.observe(nav);
+stickyRegionSizes.observe(footer);
 
 const accountRoot = '/account/';
 const sessionKey = 'a-friend.session';
@@ -258,7 +264,7 @@ function updateNavigation(path, section) {
     else link.removeAttribute('aria-current');
   }
   nav.hidden = false;
-  sizeNavigation();
+  sizeStickyRegions();
   if (current) {
     const active = current.getBoundingClientRect();
     const strip = nav.getBoundingClientRect();

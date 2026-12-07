@@ -5,8 +5,11 @@ const italianDigest = {
   summary: 'Открытый фрагмент в OverDrive. Для полного выпуска нужен доступ через библиотеку.'
 };
 
-// Verified public reading and video sources for the subscription catalog.
+// Verified public sources for the subscription catalog.
 const sources = {
+  benefits: new Map([
+    ['richter', { source: 'https://richterhotel.com/' }]
+  ]),
   library: new Map([
     ['Architectural Digest USA, November 2026', {
       href: 'https://archive.architecturaldigest.com/issue/20261101',

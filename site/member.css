@@ -1,9 +1,9 @@
 .member-site {
   --member-measure: 78rem;
-  --member-title: clamp(2rem, 1.45rem + 2.2vw, 3.5rem);
-  --member-section-title: clamp(1.625rem, 1.25rem + 1.3vw, 2.5rem);
-  --member-entry-title: clamp(1.25rem, 1.1rem + .65vw, 1.625rem);
-  --member-entry-space: clamp(.85rem, 2vw, 1.75rem);
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
 }
 
 .member-site :is(.member-masthead, .member-content, .footer) {
@@ -22,7 +22,10 @@
   white-space: nowrap;
 }
 
-:root { scroll-padding-block-start: calc(var(--member-nav-height, 0px) + .35rem); }
+:root {
+  scroll-padding-block-start: calc(var(--member-nav-height, 0px) + .35rem);
+  scroll-padding-block-end: calc(var(--member-footer-height, 0px) + .35rem);
+}
 
 .member-site .skip:focus { position: fixed; z-index: 3; }
 
@@ -123,16 +126,12 @@
 }
 
 .member-site .member-content {
-  padding-block-start: var(--member-entry-space);
+  flex: 1 0 auto;
+  padding-block: var(--page-entry);
 }
 
 .member-site .member-content :is(.account-heading, .library-page, .guide-detail) {
   margin-block-start: 0;
-}
-
-.member-site :is(.member-login, .account-heading, .library-heading, .guide-header) h1 {
-  font-size: var(--member-title);
-  line-height: 1.08;
 }
 
 .member-site :is(.member-login h1, .account-heading h1) {
@@ -151,7 +150,7 @@
 
 .member-site .member-login .sign-in {
   gap: .85rem;
-  margin-block-start: var(--member-entry-space);
+  margin-block-start: var(--page-entry);
 }
 
 .member-site .member-login .action:disabled {
@@ -176,7 +175,7 @@
 }
 
 .member-site .guide-back {
-  margin-block-end: .15rem;
+  margin-block-end: var(--space-tight);
 }
 
 .member-site .member-content :is(h1, h2[tabindex="-1"], h3[tabindex="-1"]) {
@@ -186,17 +185,9 @@
 
 .member-site .route-heading:focus { outline: none; }
 
-.member-site .library-heading .intro {
-  margin-block-start: .5rem;
-}
-
-.member-site :is([data-view="guides"], [data-view="benefits"]) .library-page:not(.library-article) .intro {
-  font-size: clamp(1rem, .95rem + .35vw, 1.1875rem);
-}
-
 .member-site .member-content .library-entries {
-  margin-block-start: var(--member-entry-space);
-  row-gap: clamp(.25rem, .7vw, .55rem);
+  margin-block-start: var(--page-entry);
+  row-gap: var(--space-row);
   border-block-end: 0;
 }
 
@@ -205,38 +196,13 @@
   padding-block: 0;
 }
 
-.member-site [data-view="news"] .library-page > .library-entries,
-.member-site [data-view="on-air"] .library-page > .library-entries,
-.member-site .member-content .benefits-partners .library-entries {
-  row-gap: clamp(1rem, 2vw, 1.5rem);
-}
-
-.member-site [data-view="on-air"] .library-article h1 {
-  font-size: var(--member-section-title);
-}
-
-.member-site [data-view="news"] .library-entry-with-photo > img {
-  max-block-size: none;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  object-position: center;
-}
-
 .member-site [data-view="on-air"] .library-entries > li + li {
   border-block-start: 1px solid var(--rule);
-  padding-block-start: .75rem;
+  padding-block-start: var(--space-cluster);
 }
 
 .member-site .guide-download {
   font-family: var(--label);
-}
-
-.member-site .library-entries :is(h2, h3) {
-  font-size: var(--member-entry-title);
-}
-
-.member-site .member-content .library-related {
-  margin-block-start: clamp(1.5rem, 4vw, 2.75rem);
 }
 
 .member-site .library-related p {
@@ -293,14 +259,14 @@
 }
 
 .member-site [data-view="guides"] .library-entries h2 + p:not(.note) {
-  margin-block-start: .34rem;
+  margin-block-start: var(--space-tight);
   font-size: .95em;
   line-height: 1.4;
 }
 
 .member-site [data-view="guides"] .library-entries .note {
   margin-block: auto 0;
-  padding-block-start: .42rem;
+  padding-block-start: var(--space-cluster);
 }
 
 .member-site [data-view="guides"] .library-entry-with-photo h2 a::after {
@@ -318,8 +284,13 @@
   outline-offset: 3px;
 }
 
-.member-site .footer {
-  margin-block-start: clamp(2.25rem, 5vw, 4rem);
+.member-site > .footer {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  margin-block-start: 0;
+  padding-block: var(--space-tight) calc(var(--space-cluster) + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
 }
 
 @media (min-width: 46rem) {
