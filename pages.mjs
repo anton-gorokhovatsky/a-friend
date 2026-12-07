@@ -174,7 +174,10 @@ function membershipComparison() {
   return `
   <div class="membership-comparison">
     <section aria-labelledby="membership-current">
-      <h2 id="membership-current">Уже есть в A–Friend</h2>
+      <h2 id="membership-current">
+        <span class="membership-tier-label">Уже в подписке</span>
+        A–Friend
+      </h2>
       <ul role="list">
         <li>Путеводители A–Guide, новости A–News и издания A–Press</li>
         <li>Кураторские подборки, эфиры и записи</li>
@@ -182,15 +185,20 @@ function membershipComparison() {
       </ul>
     </section>
     <section aria-labelledby="membership-next">
-      <h2 id="membership-next">Добавится с A–Member</h2>
+      <h2 id="membership-next">
+        <span class="membership-tier-label">Добавится с членством</span>
+        A–Member
+      </h2>
       <ul role="list">
         <li>Клубный доступ в Дом A–House</li>
         <li>Закрытые встречи, лекции, выставки и события резидентов</li>
         <li>Возможность проводить встречи в Доме и приглашать гостей</li>
       </ul>
-      <p class="note">Доступ к приложению и изданиям входит в членство.</p>
-      <a class="action" href="https://ahouseproject.com/member">Открыть анкету A–Member</a>
     </section>
+  </div>
+  <div class="membership-upgrade">
+    <p class="note">В A–Member входят приложение и издания.</p>
+    <a class="action" href="https://ahouseproject.com/member">Открыть анкету A–Member</a>
   </div>`;
 }
 
