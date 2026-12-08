@@ -1,4 +1,4 @@
-import { benefitsPath, cabinetAbout, cabinetNavigation, comparisonPath, externalLinkMark, legacyMembershipPath, plansPath, renderCabinetFooter, renderCabinetNavigation } from './navigation.mjs';
+import { benefitsPath, cabinetAbout, cabinetNavigation, comparisonPath, externalLinkMark, houseCalendarUrl, legacyMembershipPath, plansPath, renderCabinetFooter, renderCabinetNavigation } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
 import { canShowHomeEntry, homeUpdates } from './home-updates.mjs';
@@ -10,7 +10,6 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({
 const paragraphs = texts => texts.map(text => `<p>${escape(text)}</p>`).join('\n');
 
 const clubUrl = 'https://ahouseproject.com/club';
-const houseCalendarUrl = 'https://anton-gorokhovatsky.github.io/a-house/calendar/';
 const houseCalendarLabel = `Календарь событий <span class="external-link-ending">A–House${externalLinkMark}</span>`;
 
 function picture(photo, { eager = false, thumbnail = false } = {}) {
@@ -24,8 +23,13 @@ function figure(photo, options) {
   return `<figure>${picture(photo, options)}${caption ? `<figcaption>${escape(caption)}</figcaption>` : ''}</figure>`;
 }
 
-function page(title, selected, body, { profile } = {}) {
-  const nav = profile ? renderCabinetNavigation({ selected, showPlans: profile.group === 'friend', includeSearch: true }) : '';
+function page(title, selected, body, { profile, library, now } = {}) {
+  const calendar = library?.librarySections.find(section => section.id === 'calendar');
+  const externalCalendar = profile && library && (!calendar ||
+    !upcomingCalendarItems(calendar, entriesFor(calendar, profile), now).length);
+  const nav = profile ? renderCabinetNavigation({
+    selected, showPlans: profile.group === 'friend', includeSearch: true, externalCalendar
+  }) : '';
   return `<!doctype html>
 <html lang="ru">
 <head>
@@ -92,7 +96,7 @@ function readGuide(item, profile, library) {
     </details>` : ''}
     ${original ? `<section class="guide-reader" aria-label="Просмотр PDF"${item.openingPage ? ` data-opening-page="${escape(item.openingPage)}"` : ''}></section>` : ''}
     ${additional.length ? documentLinks({ documents: additional }, profile, library) : ''}
-  </article>`, { profile });
+  </article>`, { profile, library });
 }
 
 export function login(next, { username = '', message = '' } = {}) {
@@ -117,13 +121,13 @@ export function login(next, { username = '', message = '' } = {}) {
   </div>`);
 }
 
-export function accessDenied(profile) {
+export function accessDenied(profile, library) {
   return page('Доступ к материалу', '', `
   <header class="simple-header account-message">
     <h1>Доступ к материалу</h1>
     <p class="intro">Этот материал недоступен с подпиской ${escape(profile.subscription)}.</p>
     <a class="action" href="/account/">На главную</a>
-  </header>`, { profile });
+  </header>`, { profile, library });
 }
 
 const sectionUrl = section => '/account/' + section.id + '/';
@@ -297,7 +301,7 @@ function newsSection(section, profile, library, mode = newsModes[0]) {
         <ul role="list">${newsModes.map(view => `<li><a href="${view.path}"${mode === view ? ' aria-current="page"' : ''}>${view.title}</a></li>`).join('')}</ul>
       </nav>
       ${content}
-    </div>`, { profile });
+    </div>`, { profile, library });
 }
 
 function curatorialList(section, items, profile, library) {
@@ -434,6 +438,7 @@ function upcomingCalendarItems(section, items, now = Date.now()) {
 }
 
 function librarySection(section, profile, library) {
+  const now = Date.now();
   const benefits = section.id === 'benefits';
   const calendar = section.id === 'calendar';
   const catalogHeading = calendar || section.id === 'guides' ? ' catalog-heading' : '';
@@ -448,7 +453,7 @@ function librarySection(section, profile, library) {
   } else if (section.id === 'press') {
     listing = pressList(section, items, profile, library);
   } else if (calendar) {
-    const current = upcomingCalendarItems(section, items);
+    const current = upcomingCalendarItems(section, items, now);
     const archived = items.filter(item => item.archived);
     if (!current.length) intro = 'Ближайших событий в A–Friend пока нет.';
     const currentListing = current.length ? libraryList(section, profile, 'h2', current) : `
@@ -487,10 +492,11 @@ function librarySection(section, profile, library) {
       ${intro ? `<p class="intro">${publicationText(intro)}</p>` : ''}
     </header>
     ${listing}
-  </div>`, { profile });
+  </div>`, { profile, library, now });
 }
 
-function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, errors = {}, requests = [], saved } = {}) {
+function renderRoom(profile, library, { fields = { id: crypto.randomUUID() }, errors = {}, requests = [], saved } = {}) {
+  const { room } = library;
   const firstError = Object.keys(errors)[0];
   const fieldState = (name, hintId) => {
     const error = errors[name];
@@ -562,10 +568,10 @@ function renderRoom(profile, room, { fields = { id: crypto.randomUUID() }, error
           </div></li>`).join('')}
         </ul>
       </section>` : ''}
-  </div>`, { profile });
+  </div>`, { profile, library });
 }
 
-function partnerOffer(section, item, profile) {
+function partnerOffer(section, item, profile, library) {
   const back = sectionUrl(section);
   const { benefit, terms } = partnerOfferCopy(item);
   const originalInstruction = 'Для получения скидки предъявите экран приложения A-House.';
@@ -607,12 +613,12 @@ function partnerOffer(section, item, profile) {
         </figure>`).join('')}
       </div>` : ''}
     </div>
-  </article>`, { profile });
+  </article>`, { profile, library });
 }
 
 function libraryItem(section, item, profile, library) {
   if (section.id === 'guides') return readGuide(item, profile, library);
-  if (section.id === 'benefits') return partnerOffer(section, item, profile);
+  if (section.id === 'benefits') return partnerOffer(section, item, profile, library);
   const news = section.id === 'news';
   const meta = itemMetadata(item);
   const metadata = news ? newsMetadata(item) : (meta ? `<p class="note">${escape(meta)}</p>` : '');
@@ -649,7 +655,7 @@ function libraryItem(section, item, profile, library) {
       }).join('')}
     </div>` : ''}
     ${actionsAbovePhoto ? '' : documents + readingActions}
-  </article>`, { profile });
+  </article>`, { profile, library });
 }
 
 function homeUpdateList(updates) {
@@ -819,11 +825,11 @@ function homeTiles(profile, library, updates) {
 }
 
 function accountHome(profile, library, home, showOverview = true) {
+  const now = home?.now ?? Date.now();
   const updates = homeUpdateList(homeUpdates(library, profile, home));
   let content = updates;
   if (showOverview) {
     const sections = new Map(library.librarySections.map(section => [section.id, section]));
-    const now = home?.now ?? Date.now();
     const previews = homeSections.filter(([id]) => sections.has(id)).map(([id, label]) =>
       homePreview(sections.get(id), label, profile, library, now)).join('');
     content += `<div class="home-overview">${previews}</div>`;
@@ -836,10 +842,11 @@ function accountHome(profile, library, home, showOverview = true) {
         <h1>${publicationText('В подписке')}</h1>
       </header>
       ${content}
-    </div>`, { profile });
+    </div>`, { profile, library, now });
 }
 
-function accountSearch(profile, params, { librarySections }) {
+function accountSearch(profile, params, library) {
+  const { librarySections } = library;
   const query = (params.get('q') || '').trim().slice(0, 80);
   const normalize = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
   const words = normalize(query).split(/\s+/).filter(Boolean);
@@ -866,19 +873,19 @@ function accountSearch(profile, params, { librarySections }) {
         ${section.id === 'library' && item.href && item.summary ? `<p>${escape(item.summary)}</p>` : ''}
       </div></li>`).join('')}
     </ul>` : ''}
-  </div>`, { profile });
+  </div>`, { profile, library });
 }
 
-function accountProfile(profile) {
+function accountProfile(profile, library) {
   return page('Профиль', '/account/profile/', `
   <div class="library-page">
     <header class="library-heading"><h1>Профиль</h1></header>
     <dl class="profile-subscription"><dt>Подписка</dt><dd>${escape(profile.subscription)}</dd></dl>
     <form method="post" action="/logout/"><button class="action" type="submit">Выйти</button></form>
-  </div>`, { profile });
+  </div>`, { profile, library });
 }
 
-function calendarFavorites(profile) {
+function calendarFavorites(profile, library) {
   return page('Избранное', calendarPath, `
   <div class="library-page">
     <a class="guide-back" href="${calendarPath}">${escape(calendarTitle)}</a>
@@ -886,20 +893,20 @@ function calendarFavorites(profile) {
       <h1>Избранное</h1>
       <p class="intro">Сохранение событий в веб-афише пока недоступно.</p>
     </header>
-  </div>`, { profile });
+  </div>`, { profile, library });
 }
 
 export function createPages(library) {
   const { librarySections } = library;
   const news = librarySections.find(section => section.id === 'news');
-  const roomPage = (profile, options) => renderRoom(profile, library.room, options);
+  const roomPage = (profile, options) => renderRoom(profile, library, options);
   const accountPages = new Map([
     ['/account/', { render: (profile, _params, home, showOverview) => accountHome(profile, library, home, showOverview) }],
     ['/account/search/', { render: (profile, params) => accountSearch(profile, params, library) }],
-    ['/account/profile/', { render: accountProfile }],
+    ['/account/profile/', { render: profile => accountProfile(profile, library) }],
     [legacyMembershipPath, { redirectTo: comparisonPath }],
     [roomPath, { render: roomPage }],
-    ['/account/calendar/favorites/', { render: calendarFavorites }],
+    ['/account/calendar/favorites/', { render: profile => calendarFavorites(profile, library) }],
     ...librarySections.filter(section => section !== news)
       .map(section => [sectionUrl(section), { render: profile => librarySection(section, profile, library) }]),
     ...(news ? newsModes.map(mode => [mode.path, { render: profile => newsSection(news, profile, library, mode) }]) : []),

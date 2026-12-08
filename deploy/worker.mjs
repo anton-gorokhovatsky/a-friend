@@ -156,7 +156,7 @@ async function handle(request, env, { requireSessionForMedia = false, homeViewIn
   const page = pages.accountPages.get(path);
   if (!page) return reply(404);
   if (!profile) return redirect('/login/?' + new URLSearchParams({ next: path === searchPath ? path + search : path }));
-  if (page.groups && !page.groups.includes(profile.group)) return markup(request, 403, accessDenied(profile));
+  if (page.groups && !page.groups.includes(profile.group)) return markup(request, 403, accessDenied(profile, library));
   if (page.redirectTo) return redirect(page.redirectTo);
   if (path === '/account/' && method === 'GET') {
     const home = await state.home.read(profile.accountId, library).catch(error => {

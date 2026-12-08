@@ -12,7 +12,8 @@ signIn.querySelector('button').before(loginError);
 const status = document.querySelector('.member-status');
 const masthead = document.querySelector('.member-masthead');
 const nav = document.querySelector('.member-nav');
-const navLinks = Array.from(nav.querySelectorAll('a'));
+const navLinks = Array.from(nav.querySelectorAll('a[data-route]'));
+const calendarNavLinks = nav.querySelectorAll('[data-nav-calendar]');
 const navDetails = nav.querySelector('.cabinet-nav-disclosure');
 const navSummary = navDetails?.querySelector('summary');
 const signOut = document.querySelector('.member-signout');
@@ -445,12 +446,16 @@ function restoreReturnScroll(link, previous) {
 }
 
 function updateNavigation(path, sourceNav) {
+  const externalCalendar = Boolean(sourceNav?.querySelector('[data-nav-calendar="house"]'));
+  for (const link of calendarNavLinks) {
+    link.hidden = (link.dataset.navCalendar === 'house') !== externalCalendar;
+  }
   const section = sourceNav?.querySelector('a[aria-current]')?.getAttribute('href');
   const current = navLinks.find(link => link.dataset.route === section) ||
     navLinks.find(link => link.dataset.route === path ||
       (link.dataset.route !== accountRoot && path.startsWith(link.dataset.route)));
   for (const link of navLinks) {
-    if (link.dataset.route === current?.dataset.route) {
+    if (!link.hidden && link.dataset.route === current?.dataset.route) {
       link.setAttribute('aria-current', link.dataset.route === path ? 'page' : 'location');
     } else link.removeAttribute('aria-current');
   }

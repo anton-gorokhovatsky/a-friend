@@ -1,6 +1,7 @@
 import { typesetText } from './typography.mjs';
 
 export const benefitsPath = '/account/benefits/';
+export const houseCalendarUrl = 'https://anton-gorokhovatsky.github.io/a-house/calendar/';
 export const legacyMembershipPath = '/account/membership/';
 
 export const comparisonPath = benefitsPath + '#membership-current';
@@ -40,13 +41,21 @@ function cabinetHref(route, base) {
   return base ? base + (relative ? '#/' + relative : '') : route;
 }
 
-export function renderCabinetNavigation({ base = '', selected = '', showPlans = false, includeSearch = false } = {}) {
+export function renderCabinetNavigation({
+  base = '', selected = '', showPlans = false, includeSearch = false, externalCalendar = false
+} = {}) {
   const link = key => {
     const [route, label] = destinations[key];
     const href = cabinetHref(route, base);
     const clientRoute = base ? ` data-route="${route}"` : '';
     const current = selected === route ? ' aria-current="true"' : '';
-    return `<a href="${href}"${clientRoute}${current}><span>${typesetText(label)}</span></a>`;
+    const calendar = key === 'calendar';
+    const calendarMarker = calendar && base ? ' data-nav-calendar="friend"' : '';
+    const internal = `<a href="${href}"${clientRoute}${current}${calendarMarker}><span>${typesetText(label)}</span></a>`;
+    if (!calendar) return internal;
+    const external = `<a href="${houseCalendarUrl}" data-nav-calendar="house" rel="noreferrer"${base ? ' hidden' : ''}>
+      <span>Афиша на сайте <span class="external-link-ending">A–House${externalLinkMark}</span></span></a>`;
+    return base ? internal + external : externalCalendar ? external : internal;
   };
   const groupLinks = keys => keys.map(key => {
     if (subscription.has(key) && !base && !showPlans) return '';

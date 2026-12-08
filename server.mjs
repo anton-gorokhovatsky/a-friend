@@ -212,7 +212,7 @@ const server = createServer(async (request, response) => {
       const destination = loginDestination(path === searchPath ? request.url : path);
       redirect(response, '/login/?' + new URLSearchParams({ next: destination }));
     } else if (accountPage?.groups && !accountPage.groups.includes(profile.group)) {
-      html(request, response, 403, () => accessDenied(profile));
+      html(request, response, 403, () => accessDenied(profile, library));
     } else if (accountPage?.redirectTo) {
       redirect(response, accountPage.redirectTo);
     } else if (path === roomPath) {
