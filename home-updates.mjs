@@ -40,7 +40,7 @@ function offerDeadline(item) {
   return null;
 }
 
-function canShow(section, item, now) {
+export function canShowHomeEntry(section, item, now) {
   if (item.archived) return false;
   if (section.id === 'calendar') {
     const day = moscowDay(item.date);
@@ -75,7 +75,7 @@ export function homeUpdates(library, profile, { arrivals = new Map(), previous =
   const cutoff = previous ?? now - recentWindow;
   const items = homeCatalogEntries(library, profile).flatMap(({ section, item, key, addedAt }) => {
     const availableAt = addedAt ?? arrivals.get(key);
-    if (availableAt == null || availableAt <= cutoff || availableAt > now || !canShow(section, item, now)) return [];
+    if (availableAt == null || availableAt <= cutoff || availableAt > now || !canShowHomeEntry(section, item, now)) return [];
     if (section.id === 'press' && !item.documents.some(file =>
       file.asset ? library.participantMediaAllowed(file.asset, profile) : file.path)) return [];
     return [{ section, item, label: kinds[section.id], key, availableAt }];

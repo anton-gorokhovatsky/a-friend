@@ -34,6 +34,7 @@ const html = `<!doctype html>
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="af-api-origin" content="${service.origin}">
+  <meta name="af-home-layout" content="overview">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self' blob: data:; connect-src 'self' ${service.origin}; img-src 'self' blob: data:; media-src blob:; base-uri 'none'; form-action 'none'">
   <title>Вход в A–Friend</title>
   <link rel="icon" href="data:,">

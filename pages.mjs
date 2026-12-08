@@ -1,7 +1,7 @@
 import { benefitsPath, cabinetFooter, cabinetNavigation, comparisonPath, externalLinkMark, legacyMembershipPath, plansPath, renderCabinetNavigation } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
-import { homeUpdates } from './home-updates.mjs';
+import { canShowHomeEntry, homeUpdates } from './home-updates.mjs';
 import { roomDateMinimum, roomPath } from './room-form.mjs';
 
 const escape = text => String(text).replace(/[&<>"']/g, char => ({
@@ -273,9 +273,11 @@ function newsFocus(section, articles, openingArticleId) {
     `<li>${newsCard(section, item, { lead: index === 0 })}</li>`).join('')}</ul>`;
 }
 
+const newestFirst = (left, right) => (right.date || '').localeCompare(left.date || '');
+
 function newsSection(section, profile, library, mode = newsModes[0]) {
   const articles = entriesFor(section, profile).filter(item => itemUrl(section, item))
-    .sort((left, right) => (right.date || '').localeCompare(left.date || ''));
+    .sort(newestFirst);
   let content = '<p class="library-empty">Здесь пока нет публикаций.</p>';
   if (articles.length) {
     if (mode.id === 'by-date') content = newsTimeline(section, articles);
@@ -661,7 +663,102 @@ function homeUpdateList(updates) {
   </section>`;
 }
 
-function accountHome(profile, library, home) {
+const homeSections = [
+  ['guides', 'Все путеводители'],
+  ['press', 'Все выпуски'],
+  ['news', 'Все новости'],
+  ['library', 'Вся библиотека'],
+  ['calendar', 'Открыть афишу'],
+  ['benefits', 'Все привилегии'],
+  ['curatorial', 'Все подборки'],
+  ['on-air', 'Открыть On Air'],
+  ['school', 'Все записи'],
+  ['gallery', 'Все выставки'],
+  ['about', 'О проекте A–House']
+];
+
+function homePreviewItem(section, item, index, photo) {
+  const sectionId = section.id;
+  const href = itemUrl(section, item);
+  const titleId = 'home-' + sectionId + '-item-' + index;
+  const meta = {
+    press: item.meta || catalogDate(item.date),
+    news: catalogDate(item.date, dayDate),
+    calendar: [item.archived && 'Из архива', itemMetadata(item)].filter(Boolean).join(' · '),
+    'on-air': item.meta
+  }[sectionId];
+  const summary = sectionId === 'benefits' ? partnerOfferCopy(item).benefit
+    : ['press', 'news', 'calendar'].includes(sectionId) || (sectionId === 'guides' && index > 0) ? '' : item.summary;
+  const content = `
+    ${photo ? `<span class="home-preview-media">${picture(photo, { thumbnail: true })}</span>` : ''}
+    <div class="home-preview-copy">
+      ${meta ? `<p class="note">${publicationText(meta)}</p>` : ''}
+      <h3 id="${titleId}">${publicationText(item.title)}</h3>
+      ${summary ? `<p class="home-preview-description">${publicationText(summary)}</p>` : ''}
+    </div>`;
+  return href.startsWith('/account/')
+    ? `<li><a class="home-preview-material" href="${escape(href)}" aria-labelledby="${titleId}">${content}</a></li>`
+    : `<li><div class="home-preview-material">${content}</div></li>`;
+}
+
+function homePreview(section, label, profile, library, now) {
+  const id = section.id;
+  const href = sectionUrl(section);
+  const title = cabinetNavigation.find(([path]) => path === href)?.[1] || sectionTitle(section);
+  const available = entriesFor(section, profile).filter(item => itemUrl(section, item));
+  let selection = available;
+  let description = '';
+  let empty = section.empty || 'Здесь пока нет материалов.';
+
+  if (id === 'press') {
+    selection = available.filter(item => readableDocuments(item, profile, library).length);
+    description = 'Полные выпуски газет и журналов A–House.';
+    empty = 'Полных выпусков пока нет.';
+  } else if (id === 'news') {
+    const focus = available.find(item => item.id === library.openingArticleId);
+    selection = available.filter(item => item !== focus).sort(newestFirst);
+    if (focus) selection.unshift(focus);
+  } else if (id === 'calendar') {
+    selection = available.filter(item => canShowHomeEntry(section, item, now))
+      .sort((left, right) => newestFirst(right, left));
+    if (!selection.length) {
+      description = empty;
+      selection = available.filter(item => item.archived).sort(newestFirst).slice(0, 1);
+    }
+  } else if (id === 'benefits') {
+    const active = available.filter(item => canShowHomeEntry(section, item, now));
+    const featured = ['richter', 'moh'].map(partner => active.find(item => item.id === partner)).filter(Boolean);
+    selection = [...featured, ...active.filter(item => !featured.includes(item))];
+    empty = 'Сейчас нет действующих предложений.';
+  } else if (id === 'about') {
+    selection = [];
+    description = 'A–Friend — приложение A–House об архитектуре и дизайне.';
+  } else if (id === 'library') {
+    const [first, second] = available;
+    const different = available.slice(1).find(item => item.summary !== first?.summary);
+    selection = [first, different || second].filter(Boolean);
+    description = section.description;
+  } else if (['on-air', 'school', 'curatorial'].includes(id)) {
+    description = section.description;
+  }
+
+  const items = selection.slice(0, 2).map((item, index) => {
+    const photo = id === 'benefits' ? item.photos?.[0]
+      : id === 'press' || (!index && ['guides', 'news', 'gallery', 'curatorial'].includes(id)) ? item.photo : null;
+    return homePreviewItem(section, item, index, photo);
+  }).join('');
+  return `<section class="home-preview home-preview-${id}" aria-labelledby="home-preview-${id}">
+    <header class="home-preview-heading">
+      <h2 id="home-preview-${id}">${publicationText(title)}</h2>
+      ${description ? `<p class="home-preview-description">${publicationText(description)}</p>` : ''}
+    </header>
+    ${id === 'about' ? '' : items ? `<ul class="home-preview-items" role="list">${items}</ul>`
+      : description === empty ? '' : `<p class="home-preview-description">${publicationText(empty)}</p>`}
+    <a class="home-preview-more" href="${href}"><span>${publicationText(label)}</span></a>
+  </section>`;
+}
+
+function homeTiles(profile, library, updates) {
   const { librarySections, openingArticleId } = library;
   const featured = ['guides', 'benefits', 'news', 'calendar'];
   const sections = new Map(librarySections.map(section => [section.id, section]));
@@ -699,19 +796,34 @@ function accountHome(profile, library, home) {
   const subscriptionLinks = profile.group === 'friend' && sections.has('benefits') ? `
     <li><a href="${plansPath}">Планы A–Friend на 2027 год</a></li>
     <li><a href="${comparisonPath}">A–Friend и A–Friend+</a></li>` : '';
-  const updates = homeUpdateList(homeUpdates(library, profile, home));
-  return page('Главная', '/account/', `
-    <div class="cabinet-home">
-      <header class="simple-header account-heading">
-        <h1>${publicationText('В подписке')}</h1>
-      </header>
+  return `
       <ul class="home-tiles" aria-label="Основные разделы" role="list">${tiles}</ul>
       ${updates}
       <section class="home-more" aria-labelledby="home-more-title">
         <h2 id="home-more-title">Другие разделы</h2>
         <ul role="list">${subscriptionLinks}${otherSections.map(section =>
           `<li><a href="${sectionUrl(section)}">${escape(section.title)}</a></li>`).join('')}</ul>
-      </section>
+      </section>`;
+}
+
+function accountHome(profile, library, home, showOverview = true) {
+  const updates = homeUpdateList(homeUpdates(library, profile, home));
+  let content = updates;
+  if (showOverview) {
+    const sections = new Map(library.librarySections.map(section => [section.id, section]));
+    const now = home?.now ?? Date.now();
+    const previews = homeSections.filter(([id]) => sections.has(id)).map(([id, label]) =>
+      homePreview(sections.get(id), label, profile, library, now)).join('');
+    content += `<div class="home-overview">${previews}</div>`;
+  } else {
+    content = homeTiles(profile, library, updates);
+  }
+  return page('Главная', '/account/', `
+    <div class="cabinet-home">
+      <header class="simple-header account-heading">
+        <h1>${publicationText('В подписке')}</h1>
+      </header>
+      ${content}
     </div>`, { profile });
 }
 
@@ -770,7 +882,7 @@ export function createPages(library) {
   const news = librarySections.find(section => section.id === 'news');
   const roomPage = (profile, options) => renderRoom(profile, library.room, options);
   const accountPages = new Map([
-    ['/account/', { render: (profile, _params, home) => accountHome(profile, library, home) }],
+    ['/account/', { render: (profile, _params, home, showOverview) => accountHome(profile, library, home, showOverview) }],
     ['/account/search/', { render: (profile, params) => accountSearch(profile, params, library) }],
     ['/account/profile/', { render: accountProfile }],
     [legacyMembershipPath, { redirectTo: comparisonPath }],

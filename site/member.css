@@ -168,3 +168,5 @@
   padding-block: var(--space-tight) calc(var(--space-cluster) + env(safe-area-inset-bottom, 0px));
   background: var(--paper);
 }
+
+.member-site:has(.home-overview) > .footer { position: static; }

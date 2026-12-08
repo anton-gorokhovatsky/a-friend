@@ -162,7 +162,9 @@ async function handle(request, env, { requireSessionForMedia = false, homeViewIn
     const home = await state.home.read(profile.accountId, library).catch(error => {
       console.warn('Home updates unavailable', error.name);
     });
-    const body = page.render(profile, searchParams, home);
+    // A Pages tab opened before the overview stylesheet still uses the four tiles.
+    const showOverview = !homeViewInClient || searchParams.get('layout') === 'overview';
+    const body = page.render(profile, searchParams, home, showOverview);
     if (!home) return markup(request, 200, body);
     if (!homeViewInClient) {
       await state.home.record(profile.accountId, home.now).catch(error => {

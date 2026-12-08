@@ -149,6 +149,9 @@ function announce(message, focus = false) {
 
 function request(path, { method = 'GET', body, signal, sessionToken = session } = {}) {
   const address = new URL('/pages-api' + path, server);
+  if (path === accountRoot && document.querySelector('meta[name="af-home-layout"]')?.content === 'overview') {
+    address.searchParams.set('layout', 'overview');
+  }
   return fetch(address, {
     method, body, signal, headers: sessionToken ? { Authorization: 'Bearer ' + sessionToken } : {},
     credentials: 'omit', cache: 'no-store', redirect: 'error'

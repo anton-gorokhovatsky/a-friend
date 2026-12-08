@@ -1526,3 +1526,117 @@ body:has(.cabinet-nav-disclosure) .home-more { display: none; }
 
   .home-update-kind { margin-inline-end: 0; }
 }
+
+.home-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--chapter) var(--column-gap);
+  margin-block-start: var(--group);
+}
+
+.home-preview { min-inline-size: 0; }
+
+.home-preview-heading {
+  display: grid;
+  gap: var(--space-tight);
+  margin-block-end: var(--space-row);
+}
+
+.home-preview-heading h2 { overflow-wrap: anywhere; }
+
+.home-preview-description {
+  max-inline-size: 52ch;
+  color: var(--quiet);
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+
+.home-preview-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+}
+
+:is(.home-preview-press, .home-preview-benefits) .home-preview-items {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  align-items: start;
+}
+
+.home-preview-material {
+  display: block;
+  min-inline-size: 0;
+  text-decoration: none;
+}
+
+.home-preview-material h3 {
+  font: normal var(--type-lead)/1.23 var(--reading);
+}
+
+a.home-preview-material h3 {
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline-color);
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+a.home-preview-material:focus-visible h3 { text-decoration-color: currentColor; }
+
+@media (hover: hover) and (pointer: fine) {
+  a.home-preview-material:hover h3 { text-decoration-color: currentColor; }
+}
+
+.home-preview-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-tight);
+  align-content: center;
+}
+
+a.home-preview-material .home-preview-copy { min-block-size: 44px; }
+
+.home-preview-media {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  margin-block-end: var(--space-cluster);
+  background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+}
+
+.home-preview-media img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: transparent;
+  object-fit: cover;
+}
+
+.home-preview-guides .home-preview-media img { object-position: center 61%; }
+.home-preview-news .home-preview-media img { object-position: center 62%; }
+
+.home-preview-press .home-preview-media {
+  aspect-ratio: auto;
+  block-size: clamp(8.5rem, 18vw, 14rem);
+  background: none;
+}
+
+.home-preview-press .home-preview-media img {
+  object-fit: contain;
+  object-position: left bottom;
+}
+
+.home-preview-benefits .home-preview-media { aspect-ratio: 4 / 3; }
+
+.home-preview-more {
+  display: inline-grid;
+  align-content: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  margin-block-start: var(--space-cluster);
+  font: normal var(--type-caption)/var(--leading-label) var(--label);
+}
+
+@container (min-width: 46rem) {
+  .home-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .home-preview-about { grid-column: 1 / -1; }
+}
