@@ -13,6 +13,8 @@ const status = document.querySelector('.member-status');
 const masthead = document.querySelector('.member-masthead');
 const nav = document.querySelector('.member-nav');
 const navLinks = Array.from(nav.querySelectorAll('a'));
+const navDetails = nav.querySelector('.cabinet-nav-disclosure');
+const navSummary = navDetails?.querySelector('summary');
 const signOut = document.querySelector('.member-signout');
 
 const footer = document.querySelector('.member-site > footer');
@@ -26,6 +28,34 @@ function sizeStickyRegions() {
 const stickyRegionSizes = new ResizeObserver(sizeStickyRegions);
 stickyRegionSizes.observe(nav);
 stickyRegionSizes.observe(footer);
+
+function fitNavigationPanel() {
+  if (!navDetails?.open) return;
+  const height = Math.max(0, innerHeight - nav.getBoundingClientRect().bottom);
+  nav.style.setProperty('--cabinet-nav-panel-space', height + 'px');
+}
+
+navDetails?.addEventListener('toggle', fitNavigationPanel);
+window.addEventListener('resize', fitNavigationPanel);
+window.addEventListener('scroll', fitNavigationPanel, { passive: true });
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !navDetails?.open) return;
+  event.preventDefault();
+  navDetails.open = false;
+  if (nav.contains(document.activeElement)) navSummary.focus({ preventScroll: true });
+});
+
+document.addEventListener('focusin', event => {
+  if (navDetails?.open && !nav.contains(event.target)) navDetails.open = false;
+});
+
+document.addEventListener('click', event => {
+  if (!navDetails?.open || navDetails.contains(event.target)) return;
+  const restoreFocus = navDetails.contains(document.activeElement);
+  navDetails.open = false;
+  if (restoreFocus) navSummary.focus({ preventScroll: true });
+});
 
 const accountRoot = '/account/';
 const comparisonRoute = '/account/benefits/#membership-current';
@@ -237,6 +267,7 @@ function showLogin(message = '') {
   content.replaceChildren();
   content.hidden = true;
   content.style.removeProperty('visibility');
+  if (navDetails) navDetails.open = false;
   nav.hidden = true;
   signOut.hidden = true;
   login.hidden = false;
@@ -391,22 +422,40 @@ function linksTo(route, region) {
     .filter(link => link.dataset.route === route);
 }
 
-function updateNavigation(path, section) {
+function updateNavigation(path, sourceNav) {
+  const section = sourceNav?.querySelector('a[aria-current]')?.getAttribute('href');
   const current = navLinks.find(link => link.dataset.route === section) ||
     navLinks.find(link => link.dataset.route === path ||
       (link.dataset.route !== accountRoot && path.startsWith(link.dataset.route)));
   for (const link of navLinks) {
-    if (link === current) link.setAttribute('aria-current', link.dataset.route === path ? 'page' : 'location');
-    else link.removeAttribute('aria-current');
+    if (link.dataset.route === current?.dataset.route) {
+      link.setAttribute('aria-current', link.dataset.route === path ? 'page' : 'location');
+    } else link.removeAttribute('aria-current');
+  }
+  const offered = new Set(Array.from(sourceNav?.querySelectorAll('a[href]') ?? [], link => link.getAttribute('href')));
+  for (const item of nav.querySelectorAll('[data-nav-plan]')) {
+    item.hidden = !offered.has(item.querySelector('a').dataset.route);
   }
   nav.hidden = false;
   sizeStickyRegions();
-  if (current) {
-    const active = current.getBoundingClientRect();
-    const strip = nav.getBoundingClientRect();
-    if (active.left < strip.left) nav.scrollLeft += active.left - strip.left;
-    if (active.right > strip.right) nav.scrollLeft += active.right - strip.right;
+}
+
+function navigationReturn(previous) {
+  if (navDetails) navDetails.open = false;
+  if (!previous?.via) return;
+  const matching = linksTo(previous.via, previous.region);
+  let link = matching[previous.index];
+  if (link && navDetails?.contains(link)) {
+    navDetails.open = true;
+  } else if (link && !link.getClientRects().length) {
+    const insideMenu = matching.find(item => navDetails?.contains(item));
+    if (insideMenu) {
+      navDetails.open = true;
+      link = insideMenu;
+    }
   }
+  if (navDetails?.open) fitNavigationPanel();
+  return link?.getClientRects().length ? link : undefined;
 }
 
 function showCabinet(html, route, previous, showHeadingFocus = false) {
@@ -422,7 +471,7 @@ function showCabinet(html, route, previous, showHeadingFocus = false) {
   const heading = fragment.querySelector('h1');
   if (!heading) throw new Error('Cabinet heading missing');
   const path = new URL(route, entry).pathname;
-  const section = template.content.querySelector('.account-masthead nav a[aria-current]')?.getAttribute('href');
+  const sourceNav = template.content.querySelector('.account-masthead nav');
   stopCachedSessionCheck();
   stopRender();
   currentRender = new AbortController();
@@ -431,14 +480,14 @@ function showCabinet(html, route, previous, showHeadingFocus = false) {
   content.style.removeProperty('visibility');
   login.hidden = true;
   content.hidden = false;
-  updateNavigation(path, section);
+  updateNavigation(path, sourceNav);
   signOut.hidden = false;
   const pageTitle = template.content.querySelector('title')?.textContent;
   document.title = pageTitle || heading.textContent + ' — A–Friend';
   announce('');
   loadImages(content, currentRender.signal);
   if (path.startsWith('/account/guides/')) loadGuide(content, currentRender.signal);
-  const returningTo = previous?.via && linksTo(previous.via, previous.region)[previous.index];
+  const returningTo = navigationReturn(previous);
   const fragmentId = new URL(route, entry).hash.slice(1);
   const destination = fragmentId && content.querySelector('#' + fragmentId);
   const target = content.querySelector('[aria-invalid="true"]') || returningTo || destination || heading;

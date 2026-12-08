@@ -1,4 +1,4 @@
-import { cabinetFooter, cabinetNavigation } from '../navigation.mjs';
+import { cabinetFooter, renderCabinetNavigation } from '../navigation.mjs';
 import { createHash } from 'node:crypto';
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -46,16 +46,8 @@ const html = `<!doctype html>
     <a class="wordmark" href="${base}" data-route="/account/">A–Friend</a>
     <button class="member-signout" type="button" hidden>Выйти</button>
   </header>
-  <nav class="member-nav" aria-label="Разделы A–Friend" hidden>
-    <div class="wrap">
-      <ul role="list">
-        ${cabinetNavigation.map(([route, label]) => {
-          const section = route.slice('/account/'.length);
-          const href = section ? base + '#/' + section : base;
-          return `<li><a href="${href}" data-route="${route}">${label}</a></li>`;
-        }).join('\n        ')}
-      </ul>
-    </div>
+  <nav class="member-nav cabinet-navigation" aria-label="Разделы A–Friend" hidden>
+    <div class="wrap">${renderCabinetNavigation({ base })}</div>
   </nav>
   <main id="content" class="member-content wrap">
     <section class="member-login" aria-labelledby="entry-heading">

@@ -493,6 +493,134 @@ figcaption { margin-top: .55rem; }
 .account-masthead .wordmark { width: max-content; max-width: 100%; }
 .account-masthead nav { flex: 0 0 100%; }
 .account-masthead ul { column-gap: clamp(.75rem, 1.75vw, 1.6rem); }
+
+.cabinet-navigation {
+  --nav-link-padding: clamp(.22rem, 1.1vw, .57rem);
+  position: relative;
+}
+
+.cabinet-navigation .cabinet-nav-rail {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .2rem;
+  margin-inline: calc(-1 * var(--nav-link-padding));
+}
+
+.cabinet-nav-rail > li { max-inline-size: 100%; }
+
+.cabinet-navigation :is(.cabinet-nav-rail > li > a, summary) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding-inline: var(--nav-link-padding);
+  font: normal var(--type-caption)/1.4 var(--label);
+}
+
+.cabinet-navigation .cabinet-nav-rail > li > a { text-decoration-color: transparent; }
+
+.cabinet-navigation .cabinet-nav-rail a[aria-current] {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+.cabinet-navigation :is(a, summary):focus-visible { outline-offset: -2px; }
+
+.cabinet-nav-disclosure > summary {
+  gap: .42em;
+  cursor: pointer;
+  list-style: none;
+}
+
+.cabinet-nav-disclosure > summary::-webkit-details-marker { display: none; }
+
+.cabinet-nav-disclosure > summary::after {
+  content: "";
+  inline-size: .43em;
+  block-size: .43em;
+  margin-block-start: -.2em;
+  border-inline-end: 1px solid currentColor;
+  border-block-end: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.cabinet-nav-disclosure[open] > summary::after {
+  margin-block-start: .2em;
+  transform: rotate(225deg);
+}
+
+.cabinet-nav-panel {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  max-block-size: var(--cabinet-nav-panel-space, calc(100dvh - 7rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  border-block-end: 1px solid var(--rule);
+}
+
+.cabinet-nav-panel-inner {
+  container-type: inline-size;
+  padding-block: var(--space-row) var(--group);
+}
+
+.account-masthead .cabinet-nav-panel-inner { padding-inline: 0; }
+
+.cabinet-navigation .cabinet-nav-shortcuts {
+  display: flex;
+  column-gap: var(--space-row);
+}
+
+.cabinet-nav-groups {
+  display: grid;
+  gap: var(--space-row) var(--column-gap);
+}
+
+.cabinet-nav-groups h2 {
+  color: var(--quiet);
+  font: normal var(--type-caption)/1.4 var(--label);
+}
+
+.cabinet-navigation .cabinet-nav-groups ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0 var(--space-cluster);
+}
+
+.cabinet-navigation .cabinet-nav-panel a {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-block: .4rem;
+  font: normal var(--type-body)/1.24 var(--reading);
+  text-decoration-color: var(--link-underline-color);
+}
+
+.cabinet-nav-panel a[aria-current] { text-decoration-color: currentColor; }
+
+@media (hover: hover) and (pointer: fine) {
+  .cabinet-navigation .cabinet-nav-rail :is(a, summary):hover { text-decoration-color: currentColor; }
+  .cabinet-nav-disclosure > summary:hover { text-decoration: underline; }
+}
+
+@media (max-width: 41.99rem) {
+  .cabinet-nav-rail > .cabinet-nav-wide { display: none; }
+}
+
+@media (min-width: 42rem) {
+  .cabinet-nav-shortcuts > .cabinet-nav-compact { display: none; }
+}
+
+@container (min-width: 43rem) {
+  .cabinet-nav-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cabinet-navigation .cabinet-nav-groups ul { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Older cabinet pages can still use the home links while they have the earlier navigation. */
+body:has(.cabinet-nav-disclosure) .home-more { display: none; }
+
 .account-profile-link {
   display: inline-flex;
   min-height: 44px;

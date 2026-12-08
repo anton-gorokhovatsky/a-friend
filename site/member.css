@@ -30,47 +30,20 @@
 .member-site .skip:focus { position: fixed; z-index: 3; }
 
 .member-site .member-nav {
-  --nav-link-padding: clamp(.22rem, 1.1vw, .57rem);
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  overflow-x: auto;
   background: var(--paper);
 }
 
-.member-site .member-nav > .wrap { max-inline-size: var(--member-measure); }
+.member-site .member-nav:has(.cabinet-nav-disclosure[open]) { z-index: 3; }
 
-.member-site .member-nav ul {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: .2rem;
-  margin-inline: calc(-1 * var(--nav-link-padding));
-}
-
-.member-site .member-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  min-inline-size: 44px;
-  padding-inline: var(--nav-link-padding);
-  font: normal var(--type-caption)/1.4 var(--label);
-  text-decoration-color: transparent;
-  white-space: nowrap;
+.member-site :is(.member-nav > .wrap, .cabinet-nav-panel-inner) {
+  max-inline-size: var(--member-measure);
 }
 
 @media (max-width: 22rem) {
   .member-site { --edge: clamp(14px, 4.4vw, 20px); }
-}
-
-.member-site .member-nav a:focus-visible { outline-offset: -2px; }
-
-.member-site .member-nav a[aria-current] {
-  text-decoration-color: currentColor;
-  text-decoration-thickness: 2px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .member-site .member-nav a:hover { text-decoration-color: currentColor; }
 }
 
 .member-site :is(.member-signout, .member-file) {

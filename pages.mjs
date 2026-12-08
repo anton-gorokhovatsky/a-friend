@@ -1,4 +1,4 @@
-import { benefitsPath, cabinetFooter, cabinetNavigation, externalLinkMark, legacyMembershipPath } from './navigation.mjs';
+import { benefitsPath, cabinetFooter, cabinetNavigation, comparisonPath, externalLinkMark, legacyMembershipPath, plansPath, renderCabinetNavigation } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
 import { homeUpdates } from './home-updates.mjs';
@@ -9,7 +9,6 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({
 })[char]);
 const paragraphs = texts => texts.map(text => `<p>${escape(text)}</p>`).join('\n');
 
-const comparisonPath = benefitsPath + '#membership-current';
 const clubUrl = 'https://ahouseproject.com/club';
 
 function picture(photo, { eager = false, thumbnail = false } = {}) {
@@ -23,19 +22,8 @@ function figure(photo, options) {
   return `<figure>${picture(photo, options)}${caption ? `<figcaption>${escape(caption)}</figcaption>` : ''}</figure>`;
 }
 
-const accountNavigation = [
-  cabinetNavigation[0],
-  ['/account/guides/', 'Гиды'],
-  ['/account/calendar/', 'Афиша'],
-  ['/account/benefits/', 'Привилегии'],
-  ['/account/search/', 'Поиск']
-];
-
 function page(title, selected, body, { profile } = {}) {
-  const links = profile ? accountNavigation : [];
-  const nav = links.map(([url, label]) =>
-    `<li><a href="${url}"${selected === url ? ' aria-current="true"' : ''}>${label}</a></li>`
-  ).join('');
+  const nav = profile ? renderCabinetNavigation({ selected, showPlans: profile.group === 'friend', includeSearch: true }) : '';
   return `<!doctype html>
 <html lang="ru">
 <head>
@@ -51,7 +39,7 @@ function page(title, selected, body, { profile } = {}) {
   <header class="masthead wrap${profile ? ' account-masthead' : ''}">
     <a class="wordmark" href="${profile ? '/account/' : '/'}">A–Friend</a>
     ${profile ? `<a class="account-profile-link" href="/account/profile/"${selected === '/account/profile/' ? ' aria-current="page"' : ''}>Профиль</a>` : ''}
-    ${nav ? `<nav aria-label="Разделы A–Friend"><ul role="list">${nav}</ul></nav>` : ''}
+    ${nav ? `<nav class="cabinet-navigation" aria-label="Разделы A–Friend">${nav}</nav>` : ''}
   </header>
   <main class="wrap" id="content" tabindex="-1">${profile ? typesetText(body) : body}</main>
   ${cabinetFooter}
@@ -709,7 +697,7 @@ function accountHome(profile, library, home) {
   }).join('');
   const otherSections = librarySections.filter(section => !featured.includes(section.id));
   const subscriptionLinks = profile.group === 'friend' && sections.has('benefits') ? `
-    <li><a href="${benefitsPath}#membership-plans-title">Планы A–Friend на 2027 год</a></li>
+    <li><a href="${plansPath}">Планы A–Friend на 2027 год</a></li>
     <li><a href="${comparisonPath}">A–Friend и A–Friend+</a></li>` : '';
   const updates = homeUpdateList(homeUpdates(library, profile, home));
   return page('Главная', '/account/', `
