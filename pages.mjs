@@ -709,11 +709,12 @@ function homePreview(section, label, profile, library, now) {
   const available = entriesFor(section, profile).filter(item => itemUrl(section, item));
   let selection = available;
   let description = '';
+  let collectionDescription = '';
   let empty = section.empty || 'Здесь пока нет материалов.';
 
   if (id === 'press') {
     selection = available.filter(item => readableDocuments(item, profile, library).length);
-    description = 'Полные выпуски газет и журналов A–House.';
+    collectionDescription = 'Полные выпуски газет и журналов A–House.';
     empty = 'Полных выпусков пока нет.';
   } else if (id === 'news') {
     const focus = available.find(item => item.id === library.openingArticleId);
@@ -756,6 +757,7 @@ function homePreview(section, label, profile, library, now) {
     <div class="home-preview-body">
       ${id === 'about' ? '' : items ? `<ul class="home-preview-items" role="list">${items}</ul>`
         : description === empty ? '' : `<p class="home-preview-description">${publicationText(empty)}</p>`}
+      ${items && collectionDescription ? `<p class="home-preview-description">${publicationText(collectionDescription)}</p>` : ''}
       <a class="home-preview-more" href="${href}"><span>${publicationText(label)}</span></a>
     </div>
   </section>`;

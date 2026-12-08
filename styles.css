@@ -1557,6 +1557,8 @@ body:has(.cabinet-nav-disclosure) .home-more { display: none; }
   gap: var(--space-row);
 }
 
+.home-preview-items + .home-preview-description { margin-block-start: var(--space-row); }
+
 :is(.home-preview-press, .home-preview-benefits) .home-preview-items {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   align-items: start;
@@ -1647,20 +1649,6 @@ a.home-preview-material .home-preview-copy { min-block-size: 44px; }
 
   .home-preview-press:has(> .home-preview-body) .home-preview-media img { object-position: left top; }
   .home-preview-body .home-preview-copy { align-content: start; }
-
-  @supports (grid-template-rows: subgrid) {
-    .home-overview:has(.home-preview-body) { row-gap: var(--space-row); align-items: stretch; }
-    .home-preview:has(> .home-preview-body) {
-      display: grid;
-      grid-template-rows: subgrid;
-      grid-row: span 2;
-      margin-block-end: calc(var(--chapter) - var(--space-row));
-    }
-    .home-preview:has(> .home-preview-body) .home-preview-heading {
-      align-self: start;
-      margin-block-end: 0;
-    }
-  }
 }
 
 .cabinet-footer-description,
