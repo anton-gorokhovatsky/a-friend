@@ -10,6 +10,8 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({
 const paragraphs = texts => texts.map(text => `<p>${escape(text)}</p>`).join('\n');
 
 const clubUrl = 'https://ahouseproject.com/club';
+const houseCalendarUrl = 'https://anton-gorokhovatsky.github.io/a-house/calendar/';
+const houseCalendarLabel = `Календарь событий <span class="external-link-ending">A–House${externalLinkMark}</span>`;
 
 function picture(photo, { eager = false, thumbnail = false } = {}) {
   const src = photo.src || '/media/' + photo.file;
@@ -426,6 +428,11 @@ function partnerOffers(section, items) {
   </ul>`;
 }
 
+function upcomingCalendarItems(section, items, now = Date.now()) {
+  return items.filter(item => itemUrl(section, item) && canShowHomeEntry(section, item, now))
+    .sort((left, right) => newestFirst(right, left));
+}
+
 function librarySection(section, profile, library) {
   const benefits = section.id === 'benefits';
   const calendar = section.id === 'calendar';
@@ -441,12 +448,14 @@ function librarySection(section, profile, library) {
   } else if (section.id === 'press') {
     listing = pressList(section, items, profile, library);
   } else if (calendar) {
-    const current = items.filter(item => !item.archived);
+    const current = upcomingCalendarItems(section, items);
     const archived = items.filter(item => item.archived);
-    if (!current.some(item => item.summary !== 'Запись через афишу недоступна.')) {
-      intro = 'В афише пока нет событий с открытой записью.';
-    }
-    listing = `${current.length ? libraryList(section, profile, 'h2', current) : ''}
+    if (!current.length) intro = 'Ближайших событий в A–Friend пока нет.';
+    const currentListing = current.length ? libraryList(section, profile, 'h2', current) : `
+      <div class="offer-actions">
+        <a href="${houseCalendarUrl}"><span>${houseCalendarLabel}</span></a>
+      </div>`;
+    listing = `${currentListing}
       ${archived.length ? `<section class="calendar-archive" aria-labelledby="archive-title">
         <h2 id="archive-title">Архив афиши</h2>
         ${libraryList(section, profile, 'h3', archived)}
@@ -721,12 +730,7 @@ function homePreview(section, label, profile, library, now) {
     selection = available.filter(item => item !== focus).sort(newestFirst);
     if (focus) selection.unshift(focus);
   } else if (id === 'calendar') {
-    selection = available.filter(item => canShowHomeEntry(section, item, now))
-      .sort((left, right) => newestFirst(right, left));
-    if (!selection.length) {
-      description = empty;
-      selection = available.filter(item => item.archived).sort(newestFirst).slice(0, 1);
-    }
+    selection = upcomingCalendarItems(section, available, now);
   } else if (id === 'benefits') {
     const active = available.filter(item => canShowHomeEntry(section, item, now));
     const featured = ['richter', 'moh'].map(partner => active.find(item => item.id === partner)).filter(Boolean);
@@ -749,17 +753,20 @@ function homePreview(section, label, profile, library, now) {
       : id === 'press' || (!index && ['guides', 'news', 'gallery', 'curatorial'].includes(id)) ? item.photo : null;
     return homePreviewItem(section, item, index, photo);
   }).join('');
+  const body = id === 'calendar' && !items
+    ? `<a class="home-preview-material" href="${houseCalendarUrl}">
+        <div class="home-preview-copy"><h3>${houseCalendarLabel}</h3></div>
+      </a>`
+    : `${id === 'about' ? '' : items ? `<ul class="home-preview-items" role="list">${items}</ul>`
+          : description === empty ? '' : `<p class="home-preview-description">${publicationText(empty)}</p>`}
+        ${items && collectionDescription ? `<p class="home-preview-description">${publicationText(collectionDescription)}</p>` : ''}
+        <a class="home-preview-more" href="${href}"><span>${publicationText(label)}</span></a>`;
   return `<section class="home-preview home-preview-${id}" aria-labelledby="home-preview-${id}">
     <header class="home-preview-heading">
       <h2 id="home-preview-${id}">${publicationText(title)}</h2>
       ${description ? `<p class="home-preview-description">${publicationText(description)}</p>` : ''}
     </header>
-    <div class="home-preview-body">
-      ${id === 'about' ? '' : items ? `<ul class="home-preview-items" role="list">${items}</ul>`
-        : description === empty ? '' : `<p class="home-preview-description">${publicationText(empty)}</p>`}
-      ${items && collectionDescription ? `<p class="home-preview-description">${publicationText(collectionDescription)}</p>` : ''}
-      <a class="home-preview-more" href="${href}"><span>${publicationText(label)}</span></a>
-    </div>
+    <div class="home-preview-body">${body}</div>
   </section>`;
 }
 

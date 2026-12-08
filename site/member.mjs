@@ -306,6 +306,12 @@ async function checkCachedSession() {
       endLocalSession('Войдите снова, чтобы открыть кабинет.');
     } else if (response.ok) {
       content.style.removeProperty('visibility');
+      const previous = history.state;
+      const link = previous?.external ? navigationReturn(previous) : null;
+      if (link) {
+        link.focus({ preventScroll: true });
+        restoreReturnScroll(link, previous);
+      }
     } else {
       throw new Error('Session could not be checked');
     }
@@ -421,8 +427,21 @@ function copyNode(source) {
 
 function linksTo(route, region) {
   const regions = region === 'masthead' ? [masthead, nav] : region === 'footer' ? [footer] : [content];
-  return regions.flatMap(element => Array.from(element.querySelectorAll('a[data-route]')))
-    .filter(link => link.dataset.route === route);
+  return regions.flatMap(element => Array.from(element.querySelectorAll('a[href]')))
+    .filter(link => (link.dataset.route || link.href) === route);
+}
+
+function returnPointFor(link, route) {
+  let region = 'content';
+  if (masthead.contains(link) || nav.contains(link)) region = 'masthead';
+  else if (footer.contains(link)) region = 'footer';
+  const index = linksTo(route, region).indexOf(link);
+  return index < 0 ? null : { scrollY: window.scrollY, via: route, index, region };
+}
+
+function restoreReturnScroll(link, previous) {
+  window.scrollTo(0, previous.scrollY);
+  if (previous.external) link.scrollIntoView({ block: 'nearest' });
 }
 
 function updateNavigation(path, sourceNav) {
@@ -497,7 +516,7 @@ function showCabinet(html, route, previous, showHeadingFocus = false) {
   if (!target.matches('input, textarea, button, a[href]')) target.tabIndex = -1;
   if (target === heading && !showHeadingFocus) heading.classList.add('route-heading');
   target.focus({ preventScroll: true });
-  if (target === returningTo) window.scrollTo(0, previous.scrollY);
+  if (target === returningTo) restoreReturnScroll(target, previous);
   else if (target === heading) window.scrollTo(0, 0);
   else if (target === destination && path === '/account/benefits/') {
     (target.closest('.membership-plans') || target).scrollIntoView({ block: 'start' });
@@ -620,11 +639,7 @@ function acknowledgeHomeView(viewedAt) {
 async function navigate(route, { push = false, previous, trigger, savedDraft = false, showHeadingFocus = false } = {}) {
   if (!session) return;
   const remember = push && location.href !== place(route);
-  let region = 'content';
-  if (trigger && (masthead.contains(trigger) || nav.contains(trigger))) region = 'masthead';
-  else if (trigger && footer.contains(trigger)) region = 'footer';
-  const index = remember && trigger ? linksTo(route, region).indexOf(trigger) : -1;
-  const returnPoint = index < 0 ? null : { scrollY: window.scrollY, via: route, index, region };
+  const returnPoint = remember && trigger ? returnPointFor(trigger, route) : null;
   navigationRequest?.abort();
   const controller = new AbortController();
   navigationRequest = controller;
@@ -725,7 +740,7 @@ signOut.addEventListener('click', () => {
 });
 
 document.addEventListener('click', event => {
-  const trigger = event.target.closest('a[data-route], button[data-file]');
+  const trigger = event.target.closest('a[href], button[data-file]');
   if (!trigger || event.defaultPrevented || !session) return;
   if (trigger.dataset.file) {
     event.preventDefault();
@@ -733,6 +748,14 @@ document.addEventListener('click', event => {
     return;
   }
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
+  if (!trigger.dataset.route) {
+    if (/^https:\/\//i.test(trigger.getAttribute('href')) && !trigger.hasAttribute('download') &&
+        (!trigger.target || trigger.target === '_self')) {
+      const previous = returnPointFor(trigger, trigger.href);
+      if (previous) history.replaceState({ ...previous, external: true }, '');
+    }
+    return;
+  }
   event.preventDefault();
   navigate(trigger.dataset.route, { push: true, trigger, showHeadingFocus: event.detail === 0 });
 });
@@ -810,7 +833,9 @@ async function restoreCabinet() {
   }
   if (token) {
     setSession(token);
-    navigate(requestedRoute());
+    const fromHistory = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+    const previous = fromHistory && history.state?.external ? history.state : undefined;
+    navigate(requestedRoute(), { previous });
   } else {
     showLogin();
   }
