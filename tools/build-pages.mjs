@@ -1,4 +1,4 @@
-import { cabinetFooter, renderCabinetNavigation } from '../navigation.mjs';
+import { renderCabinetFooter, renderCabinetNavigation } from '../navigation.mjs';
 import { createHash } from 'node:crypto';
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -72,7 +72,7 @@ const html = `<!doctype html>
     <p class="member-status" role="status" tabindex="-1" hidden></p>
     <div id="member-view" hidden></div>
   </main>
-  ${cabinetFooter}
+  ${renderCabinetFooter({ base })}
 </body>
 </html>
 `;

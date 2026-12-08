@@ -35,11 +35,15 @@ const sections = [
 
 export const cabinetNavigation = primary.map(key => destinations[key]);
 
+function cabinetHref(route, base) {
+  const relative = route.slice('/account/'.length);
+  return base ? base + (relative ? '#/' + relative : '') : route;
+}
+
 export function renderCabinetNavigation({ base = '', selected = '', showPlans = false, includeSearch = false } = {}) {
   const link = key => {
     const [route, label] = destinations[key];
-    const relative = route.slice('/account/'.length);
-    const href = base ? base + (relative ? '#/' + relative : '') : route;
+    const href = cabinetHref(route, base);
     const clientRoute = base ? ` data-route="${route}"` : '';
     const current = selected === route ? ' aria-current="true"' : '';
     return `<a href="${href}"${clientRoute}${current}><span>${typesetText(label)}</span></a>`;
@@ -75,8 +79,21 @@ export function renderCabinetNavigation({ base = '', selected = '', showPlans = 
 
 export const externalLinkMark = '<span class="external-link-mark" aria-hidden="true"></span>';
 
-export const cabinetFooter = `<footer class="footer wrap">
-  <a href="https://anton-gorokhovatsky.github.io/a-house/">
-    <span>Сайт <span class="external-link-ending">A–House${externalLinkMark}</span></span>
-  </a>
+export const cabinetAbout = {
+  description: 'A–Friend — приложение A–House об архитектуре и дизайне.',
+  link: 'О проекте A–House'
+};
+
+export function renderCabinetFooter({ base = '' } = {}) {
+  const [about] = destinations.about;
+  const clientRoute = base ? ` data-route="${about}"` : '';
+  return `<footer class="footer wrap">
+  <p class="cabinet-footer-description">${typesetText(cabinetAbout.description)}</p>
+  <div class="cabinet-footer-links">
+    <a class="cabinet-footer-about" href="${cabinetHref(about, base)}"${clientRoute}>${typesetText(cabinetAbout.link)}</a>
+    <a href="https://anton-gorokhovatsky.github.io/a-house/">
+      <span>Сайт <span class="external-link-ending">A–House${externalLinkMark}</span></span>
+    </a>
+  </div>
 </footer>`;
+}

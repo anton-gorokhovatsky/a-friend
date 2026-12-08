@@ -420,7 +420,7 @@ function copyNode(source) {
 }
 
 function linksTo(route, region) {
-  const regions = region === 'masthead' ? [masthead, nav] : [content];
+  const regions = region === 'masthead' ? [masthead, nav] : region === 'footer' ? [footer] : [content];
   return regions.flatMap(element => Array.from(element.querySelectorAll('a[data-route]')))
     .filter(link => link.dataset.route === route);
 }
@@ -620,7 +620,9 @@ function acknowledgeHomeView(viewedAt) {
 async function navigate(route, { push = false, previous, trigger, savedDraft = false, showHeadingFocus = false } = {}) {
   if (!session) return;
   const remember = push && location.href !== place(route);
-  const region = trigger && (masthead.contains(trigger) || nav.contains(trigger)) ? 'masthead' : 'content';
+  let region = 'content';
+  if (trigger && (masthead.contains(trigger) || nav.contains(trigger))) region = 'masthead';
+  else if (trigger && footer.contains(trigger)) region = 'footer';
   const index = remember && trigger ? linksTo(route, region).indexOf(trigger) : -1;
   const returnPoint = index < 0 ? null : { scrollY: window.scrollY, via: route, index, region };
   navigationRequest?.abort();

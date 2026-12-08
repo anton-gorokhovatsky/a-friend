@@ -1,4 +1,4 @@
-import { benefitsPath, cabinetFooter, cabinetNavigation, comparisonPath, externalLinkMark, legacyMembershipPath, plansPath, renderCabinetNavigation } from './navigation.mjs';
+import { benefitsPath, cabinetAbout, cabinetNavigation, comparisonPath, externalLinkMark, legacyMembershipPath, plansPath, renderCabinetFooter, renderCabinetNavigation } from './navigation.mjs';
 import { typesetText } from './typography.mjs';
 import { entriesFor } from './catalog.mjs';
 import { canShowHomeEntry, homeUpdates } from './home-updates.mjs';
@@ -42,7 +42,7 @@ function page(title, selected, body, { profile } = {}) {
     ${nav ? `<nav class="cabinet-navigation" aria-label="Разделы A–Friend">${nav}</nav>` : ''}
   </header>
   <main class="wrap" id="content" tabindex="-1">${profile ? typesetText(body) : body}</main>
-  ${cabinetFooter}
+  ${renderCabinetFooter()}
 </body>
 </html>`;
 }
@@ -674,7 +674,7 @@ const homeSections = [
   ['on-air', 'Открыть On Air'],
   ['school', 'Все записи'],
   ['gallery', 'Все выставки'],
-  ['about', 'О проекте A–House']
+  ['about', cabinetAbout.link]
 ];
 
 function homePreviewItem(section, item, index, photo) {
@@ -688,12 +688,13 @@ function homePreviewItem(section, item, index, photo) {
     'on-air': item.meta
   }[sectionId];
   const summary = sectionId === 'benefits' ? partnerOfferCopy(item).benefit
-    : ['press', 'news', 'calendar'].includes(sectionId) || (sectionId === 'guides' && index > 0) ? '' : item.summary;
+    : ['press', 'news', 'calendar'].includes(sectionId) ? '' : item.summary;
   const content = `
     ${photo ? `<span class="home-preview-media">${picture(photo, { thumbnail: true })}</span>` : ''}
     <div class="home-preview-copy">
-      ${meta ? `<p class="note">${publicationText(meta)}</p>` : ''}
+      ${meta && sectionId !== 'press' ? `<p class="note">${publicationText(meta)}</p>` : ''}
       <h3 id="${titleId}">${publicationText(item.title)}</h3>
+      ${meta && sectionId === 'press' ? `<p class="note">${publicationText(meta)}</p>` : ''}
       ${summary ? `<p class="home-preview-description">${publicationText(summary)}</p>` : ''}
     </div>`;
   return href.startsWith('/account/')
@@ -732,7 +733,7 @@ function homePreview(section, label, profile, library, now) {
     empty = 'Сейчас нет действующих предложений.';
   } else if (id === 'about') {
     selection = [];
-    description = 'A–Friend — приложение A–House об архитектуре и дизайне.';
+    description = cabinetAbout.description;
   } else if (id === 'library') {
     const [first, second] = available;
     const different = available.slice(1).find(item => item.summary !== first?.summary);
@@ -752,9 +753,11 @@ function homePreview(section, label, profile, library, now) {
       <h2 id="home-preview-${id}">${publicationText(title)}</h2>
       ${description ? `<p class="home-preview-description">${publicationText(description)}</p>` : ''}
     </header>
-    ${id === 'about' ? '' : items ? `<ul class="home-preview-items" role="list">${items}</ul>`
-      : description === empty ? '' : `<p class="home-preview-description">${publicationText(empty)}</p>`}
-    <a class="home-preview-more" href="${href}"><span>${publicationText(label)}</span></a>
+    <div class="home-preview-body">
+      ${id === 'about' ? '' : items ? `<ul class="home-preview-items" role="list">${items}</ul>`
+        : description === empty ? '' : `<p class="home-preview-description">${publicationText(empty)}</p>`}
+      <a class="home-preview-more" href="${href}"><span>${publicationText(label)}</span></a>
+    </div>
   </section>`;
 }
 
